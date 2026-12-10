@@ -2,7 +2,7 @@
 
 > 见微知著，览要知时。
 >
-> 作者：**Elapslight** · 版本 1.0.6（2026-12）
+> 作者：**Elapslight** · 版本 1.0.7（2026-12）
 
 阅微是一款 Windows 桌面软件：按时抓取你关心的政务信息源，用你自己配置的 AI 接口把长文压缩成「信息卡」，每天汇成一页简报。所有数据都保存在本机文件夹里，不经过任何中转服务器；整个文件夹拷走就能换电脑继续用。
 
@@ -223,6 +223,18 @@ data/
 > 要分发给其他人则无法靠本机设置解决：需要代码签名证书（EV 证书可立即建立信誉），
 > 否则每位用户第一次运行都会遇到一次该提示。
 
+### 代码签名
+
+发布包里的 `Yuewei.exe` 已做 Authenticode 签名（签名者 **Elapslight**，可在 文件属性 → 数字签名 查看）。
+当前使用的是自签名证书，仓库只包含公钥证书 `tools/signing/Elapslight-code-signing.cer`，私钥只在本机证书存储中。
+
+- 重新生成证书（本机）：`powershell -ExecutionPolicy Bypass -File tools\create-signing-cert.ps1`
+- 给发布目录签名：`powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 -Path dist\v1.0.7`
+- 购买受信任证书后，用 `-Thumbprint <指纹>` 指定即可复用同一流程。
+
+> 自签名只解决「签名者是谁」，不会建立 SmartScreen 信誉；要彻底消除他人的「未知发布者」提示，
+> 需购买受信任的 OV/EV 代码签名证书，或为开源项目申请 SignPath Foundation 的免费签名。
+
 ---
 
 ## 十三、常见问题
@@ -282,6 +294,16 @@ dotnet publish src\Yuewei\Yuewei.csproj -c Release -r win-x64 --self-contained t
 python tools/fetch_runtime_packs.py
 ```
 
+**签名发布包**
+
+```powershell
+# 首次：生成并信任本机自签名证书（私钥只留在证书存储，不入库）
+powershell -ExecutionPolicy Bypass -File tools\create-signing-cert.ps1
+
+# 每次发布：对 dist 目录里的 Yuewei.exe 签名并验证
+powershell -ExecutionPolicy Bypass -File tools\sign-release.ps1 -Path dist\v1.0.7
+```
+
 **开发者自检**
 
 ```powershell
@@ -324,6 +346,12 @@ yuewei/
 ---
 
 ## 十六、版本记录
+
+**1.0.7（2026-12）**
+- 发布包加入 Authenticode 代码签名（签名者 Elapslight）：`Yuewei.exe` 文件属性中可见「数字签名」；
+  签名脚本 `tools/sign-release.ps1`、证书生成脚本 `tools/create-signing-cert.ps1` 一并开源。
+- 自签名证书只证明发布者，不建立 SmartScreen 信誉；彻底消除提示仍需受信任的 OV/EV 证书（脚本支持 `-Thumbprint`）。
+- README / 使用说明补充了签名与 SmartScreen 的处理方式。
 
 **1.0.6（2026-12）**
 - 修复抓取/分析期间偶发的两个崩溃（用户 `data/crash.log` 实测复现）：
