@@ -1,0 +1,25 @@
+<Application x:Class="Yuewei.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Yuewei"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Tokens.xaml" />
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+                <ResourceDictionary Source="Themes/Templates.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <ui:BoolToVisibilityConverter x:Key="BoolToVis" />
+            <ui:BoolToVisibilityConverter x:Key="InverseBoolToVis" Invert="True" />
+            <ui:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis" />
+            <ui:CountToVisibilityConverter x:Key="CountToVis" />
+            <ui:HexToBrushConverter x:Key="HexToBrush" />
+            <ui:MarkdownToDocumentConverter x:Key="MdToDoc" />
+            <ui:NullToVisibilityConverter x:Key="NullToVis" />
+            <ui:IntEqualsConverter x:Key="IndexEquals" />
+            <ui:InverseBoolConverter x:Key="InverseBool" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

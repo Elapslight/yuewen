@@ -1,0 +1,217 @@
+<UserControl x:Class="Yuewei.Views.DashboardPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Yuewei.ViewModels"
+             xmlns:ctl="clr-namespace:Yuewei.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:DashboardViewModel}">
+    <ScrollViewer Style="{StaticResource CleanScroll}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="6,4,6,24">
+
+            <!-- ============ hero ============ -->
+            <Border CornerRadius="18" Padding="26,22" Margin="0,0,0,16">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#15213A" Offset="0" />
+                        <GradientStop Color="#1E3A6B" Offset="0.6" />
+                        <GradientStop Color="#25518F" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Greeting}" FontSize="24" FontWeight="SemiBold" Foreground="White"
+                                       FontFamily="{StaticResource F.Display}" />
+                            <TextBlock Text="，" FontSize="24" Foreground="White" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding TodayText}" FontSize="13" Foreground="#A9BEDD"
+                                       VerticalAlignment="Center" Margin="10,4,0,0" />
+                        </StackPanel>
+                        <TextBlock Margin="0,8,0,0" FontSize="12.5" Foreground="#9FB6D8" TextWrapping="Wrap">
+                            <Run Text="今天已抓到 " /><Run Text="{Binding TodayNew, Mode=OneWay}" FontWeight="Bold" Foreground="White" /><Run Text=" 条新信息，其中 " /><Run Text="{Binding HighValue, Mode=OneWay}" FontWeight="Bold" Foreground="White" /><Run Text=" 条值得细看。" />
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <Button Style="{StaticResource BtnPrimary}" Click="OnRunAll" Padding="18,9">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE768;" FontFamily="{StaticResource F.Icon}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="抓取并分析" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BtnGhost}" Foreground="#D6E3F8" Margin="10,0,0,0"
+                                    Click="OnAnalyzePending" Padding="14,9">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource F.Icon}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="只分析待处理" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BtnGhost}" Foreground="#D6E3F8" Margin="4,0,0,0"
+                                    Click="OnGenerateDigest" Padding="14,9">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icon}" FontSize="12"
+                                               VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="生成今日简报" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- right: schedule card -->
+                    <Border Grid.Column="1" Background="#22FFFFFF" CornerRadius="12" Padding="16,13" VerticalAlignment="Top"
+                            MinWidth="228" MaxWidth="260">
+                        <StackPanel>
+                            <TextBlock Text="自动运行" FontSize="10" Foreground="#93A9C9" />
+                            <TextBlock Text="{Binding DailySlotText}" FontSize="13" FontWeight="SemiBold" Foreground="White"
+                                       Margin="0,5,0,0" TextTrimming="CharacterEllipsis" />
+                            <TextBlock FontSize="10.5" Foreground="#93A9C9" Margin="0,8,0,0" TextTrimming="CharacterEllipsis">
+                                <Run Text="上次运行　" /><Run Text="{Binding LastRunText, Mode=OneWay}" />
+                            </TextBlock>
+                            <TextBlock FontSize="10.5" Foreground="#93A9C9" Margin="0,3,0,0" TextTrimming="CharacterEllipsis">
+                                <Run Text="AI 模型　" /><Run Text="{Binding AiStatusText, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- ============ stats ============ -->
+            <Grid Margin="0,0,0,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource Card}" Padding="18,15" Margin="0,0,6,0">
+                    <StackPanel>
+                        <TextBlock Text="今日新增" Style="{StaticResource T.Overline}" />
+                        <TextBlock Text="{Binding TodayNew}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource B.Text}" Margin="0,4,0,0" />
+                        <TextBlock Text="抓取入库的条目" Style="{StaticResource T.Caption}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Card}" Padding="18,15" Margin="6,0">
+                    <StackPanel>
+                        <TextBlock Text="待分析" Style="{StaticResource T.Overline}" />
+                        <TextBlock Text="{Binding PendingAnalysis}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource B.Warning}" Margin="0,4,0,0" />
+                        <TextBlock Text="等待 AI 提炼" Style="{StaticResource T.Caption}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Card}" Padding="18,15" Margin="6,0">
+                    <StackPanel>
+                        <TextBlock Text="重要信息" Style="{StaticResource T.Overline}" />
+                        <TextBlock Text="{Binding HighValue}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource B.Accent}" Margin="0,4,0,0" />
+                        <TextBlock Text="相关度 4 以上" Style="{StaticResource T.Caption}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="3" Style="{StaticResource Card}" Padding="18,15" Margin="6,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="已分析" Style="{StaticResource T.Overline}" />
+                        <TextBlock Text="{Binding DoneCount}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource B.Success}" Margin="0,4,0,0" />
+                        <TextBlock Text="生成的信息卡" Style="{StaticResource T.Caption}" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ============ main two columns ============ -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" />
+                </Grid.ColumnDefinitions>
+
+                <!-- top picks -->
+                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                    <Grid Margin="2,0,0,10">
+                        <TextBlock Text="值得细看" Style="{StaticResource T.H2}" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource BtnGhost}" Content="查看全部  →" HorizontalAlignment="Right"
+                                Click="OnOpenInbox" Padding="10,4" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding TopPicks}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ctl:ArticleCard Article="{Binding}" RootModel="{Binding DataContext.Root, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                 Margin="0,0,0,10" ArticleSelected="OnCardSelected" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Style="{StaticResource CardSoft}" Padding="20,22" CornerRadius="12"
+                            Visibility="{Binding TopPicks.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}">
+                        <StackPanel>
+                            <TextBlock Text="还没有可展示的信息" Style="{StaticResource T.H3}" />
+                            <TextBlock Text="点击上方「抓取并分析」，或到设置里确认信息源与 AI 接口。" Style="{StaticResource T.Caption}"
+                                       Margin="0,5,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- right rail -->
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="信息源状态" Style="{StaticResource T.H2}" Margin="2,0,0,10" />
+                    <Border Style="{StaticResource Card}" Padding="14,10">
+                        <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Sources}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Ellipse Width="7" Height="7" Fill="{Binding Color, Converter={StaticResource HexToBrush}}"
+                                                 VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Margin="9,0,8,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource B.Text}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding LastRunAt}" FontSize="10"
+                                                       Foreground="{DynamicResource B.TextMuted}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="10"
+                                                   Foreground="{DynamicResource B.TextMuted}" VerticalAlignment="Center"
+                                                   MaxWidth="96" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Style="{StaticResource BtnGhost}" Content="管理信息源" HorizontalAlignment="Left"
+                                Margin="0,6,0,0" Padding="8,4" Click="OnOpenSettings" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="最新入库" Style="{StaticResource T.H2}" Margin="2,18,0,10" />
+                    <Border Style="{StaticResource Card}" Padding="14,8">
+                        <ItemsControl ItemsSource="{Binding Recent}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,6" Cursor="Hand">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding TimeText}" FontSize="10" Width="58"
+                                                   Foreground="{DynamicResource B.TextMuted}" VerticalAlignment="Top"
+                                                   Margin="0,2,0,0" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12"
+                                                   Foreground="{DynamicResource B.TextSecondary}" TextWrapping="Wrap"
+                                                   MaxHeight="36" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Title}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,82 @@
+{
+  "gov.cn": {
+    "status": 200,
+    "final": "https://www.gov.cn/",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 67266,
+    "chars": 62682,
+    "anchors": 185,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\gov.cn.html"
+  },
+  "gov.cn-yaowen": {
+    "status": 200,
+    "final": "https://www.gov.cn/yaowen/index.htm",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 663,
+    "chars": 663,
+    "anchors": 0,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\gov.cn-yaowen.html"
+  },
+  "gov.cn-zhengce": {
+    "status": 200,
+    "final": "https://www.gov.cn/zhengce/zuixin/index.htm",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 21484,
+    "chars": 20478,
+    "anchors": 51,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\gov.cn-zhengce.html"
+  },
+  "ndrc": {
+    "status": 200,
+    "final": "https://www.ndrc.gov.cn/",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 86402,
+    "chars": 69921,
+    "anchors": 333,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\ndrc.html"
+  },
+  "ndrc-xwdt": {
+    "status": 200,
+    "final": "https://www.ndrc.gov.cn/xwdt/",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 16338,
+    "chars": 12220,
+    "anchors": 54,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\ndrc-xwdt.html"
+  },
+  "ndrc-zcfb": {
+    "status": 200,
+    "final": "https://www.ndrc.gov.cn/xxgk/zcfb/",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 54,
+    "chars": 54,
+    "anchors": 0,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\ndrc-zcfb.html"
+  },
+  "ah.gov": {
+    "status": 200,
+    "final": "https://www.ah.gov.cn/",
+    "ctype": "text/html; charset=utf-8",
+    "charset": "utf-8",
+    "bytes": 127581,
+    "chars": 116153,
+    "anchors": 171,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\ah.gov.html"
+  },
+  "fzggw.ah": {
+    "status": 200,
+    "final": "https://fzggw.ah.gov.cn/",
+    "ctype": "text/html",
+    "charset": "utf-8",
+    "bytes": 70227,
+    "chars": 59292,
+    "anchors": 135,
+    "file": "D:\\AI work\\projects\\yuewei\\fixtures\\fzggw.ah.html"
+  }
+}

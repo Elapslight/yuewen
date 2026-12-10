@@ -1,0 +1,50 @@
+=========== 列表页探测 ===========
+gov.cn     200    35.6KB art= 30  https://www.gov.cn/zhengce/
+gov.cn     ERR HTTP Error 403: Forbidden  https://www.gov.cn/zhengce/zhengceku/
+gov.cn     200    20.3KB art=  1  https://www.gov.cn/yaowen/liebiao/index.htm
+gov.cn     200     0.6KB art=  0  https://www.gov.cn/xinwen/
+gov.cn     200     0.7KB art=  0  https://www.gov.cn/zhengce/jiedu/
+ndrc       200    35.3KB art= 52  https://www.ndrc.gov.cn/xxgk/zcfb/fzggwl/
+ndrc       200    37.2KB art= 56  https://www.ndrc.gov.cn/xxgk/zcfb/tz/
+ah.gov     200    22.1KB art= 15  https://www.ah.gov.cn/zwyw/zyzz/index.html
+ah.gov     ERR HTTP Error 403: Forbidden  https://www.ah.gov.cn/zwgk/
+fzggw.ah   200    39.5KB art= 39  https://fzggw.ah.gov.cn/ywdt/
+fzggw.ah   200    57.9KB art= 61  https://fzggw.ah.gov.cn/
+
+=========== 正文页结构 ===========
+
+--- gov.cn  200  30.5KB
+    title: “坚定信心、攻坚克难，推动高质量发展行稳致远”——以习近平同志为核心的党中央引领“十五五”开局之年中国经济向新向优向好__中国政府网
+    h1   : “坚定信心、攻坚克难，推动高质量发展行稳致远”——以习近平同志为核心的党中央引领“十五五”开局之年中国经济向新向优向好
+    cjk= 5741  UCAP-CONTENT.pages_content
+    cjk=   84  .container pchide
+    cjk=   65  .content
+    cjk=   59  .footer_copyright
+    cjk=   30  .footer_wrap
+    cjk=   21  .footer_txt fl
+    cjk=    8  .container pchide
+
+--- ndrc  200  6.1KB
+    title: 【关于印发《虚拟电厂参与电力市场交易工作指引》的通知】-国家发展和改革委员会
+    h1   : 
+
+--- ah.gov  200  18.7KB
+    title: 中央安全生产考核巡查组第七组向安徽省反馈考核巡查情况_安徽省人民政府
+    h1   : 中央安全生产考核巡查组第七组向安徽省反馈考核巡查情况
+    cjk= 1389  .fbhwz
+    cjk=   79  .footer
+    cjk=   41  .secnr
+    cjk=   26  .navbar navbar-default
+    cjk=   16  .fr top_r top_rnew
+
+--- fzggw.ah  200  18.3KB
+    title: 安徽省发展改革委安徽省能源局关于开展2027年度新能源增量项目机制电价竞价工作的通知_安徽省发展和改革委员会
+    h1   : 安徽省发展改革委安徽省能源局关于开展2027年度新能源增量项目机制电价竞价工作的通知
+    cjk= 1201  .ls-article-info min-h400 j-fontContent
+    cjk=   24  .ls-page-navigation
+    cjk=   12  .ls-page-smnav
+    cjk=   10  .ls-bodybg
+    cjk=    9  .wza-container
+    cjk=    9  .fr
+    cjk=    0  .ls-search fr j-focus-blur
+    cjk=    0  .ls-banner clearfix

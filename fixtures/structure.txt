@@ -1,0 +1,159 @@
+
+===== gov.cn  (185 anchors)
+-- URL 形态 top:
+     24  https://www.gov.cn/yaowen/liebiao/#/content_#.htm
+     11  https://www.gov.cn/home/#-#/#/content_#.htm
+      6  javascript:;
+      6  https://www.gov.cn/zhengce/content/#/content_#.htm
+      6  https://www.gov.cn/lianbo/#/content_#.htm
+      5  https://www.gov.cn/hudong/#/content_#.htm
+      4  ./
+      4  javascript:void(#);
+      4  https://www.gov.cn/home/toutu/#/content_#.htm
+      4  https://www.gov.cn/zhengce/jiedu/tujie/#/content_#.htm
+-- 带日期的链接样本:
+   京公网安备11010202000001号                     | http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010202000001
+   中国政府网微博、微信                               | https://www.gov.cn/home/2014-02/18/content_5046260.htm
+
+===== gov.cn-yaowen  (0 anchors)
+-- URL 形态 top:
+-- 带日期的链接样本:
+-- 无日期链接，全部样本:
+
+===== gov.cn-zhengce  (51 anchors)
+-- URL 形态 top:
+     11  https://www.gov.cn/home/#-#/#/content_#.htm
+      8  javascript:;
+      4  javascript:void(#);
+      3  https://www.gov.cn/
+      2  https://mail.www.gov.cn/nsmail/index.html
+      2  https://www.gov.cn/fuwu/jiucuopage.html
+      2  https://www.gov.cn/guowuyuan/gwykhdxcx/xiaochengxu.html
+      1  ../../
+      1  http://big#.www.gov.cn/gate/big#/www.gov.cn/
+      1  http://english.www.gov.cn/
+-- 带日期的链接样本:
+   京公网安备11010202000001号                     | http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010202000001
+   中国政府网微博、微信                               | https://www.gov.cn/home/2014-02/18/content_5046260.htm
+
+===== ndrc  (333 anchors)
+-- URL 形态 top:
+     10  https://services.ndrc.gov.cn/ecdomain/portal/portlets/bjweb/newpage/it
+      9  ./xxgk/jd/jd/#/t#_#.html
+      8  ./xwdt/xwfb/#/t#_#.html
+      8  ./xwdt/tzgg/#/t#_#.html
+      8  /xxgk/wjk/index.html?tab=all&date=#
+      8  ./wsdwhfz/#/t#_#.html
+      8  ./fggz/#/t#_#.html
+      7  ./xwdt/spfg/zfzjt/#/t#_#.html
+      6  ./xwdt/dt/dfdt/#/t#_#.html
+      6  ./hdjl/yjzq/
+-- 带日期的链接样本:
+   支持澳门全面参与和助力“一带一路”建设第八次联席会议在北京召开          | ./xwdt/xwfb/202612/t20261210_1410518.html
+   昆山深化两岸产业合作试验区部省际联席会议第十四次会议在北京召开          | ./xwdt/xwfb/202612/t20261207_1410448.html
+   国家发展改革委举办第十六届中青年干部经济研讨会                  | ./xwdt/xwfb/202612/t20261204_1410425.html
+   国家发展改革委召开黄河流域生态保护和高质量发展重大项目谋划储备工作部署会     | ./xwdt/xwfb/202612/t20261204_1410426.html
+   周海兵副主任会见巴基斯坦计划发展和特别任务部部长伊克巴尔             | ./xwdt/xwfb/202611/t20261130_1409140.html
+   2026年11月26日国内成品油价格调整                     | ./xwdt/xwfb/202611/t20261126_1409082.html
+   王昌林副主任与欧盟委员会经济与金融事务总司长沃威共同主持第十次中欧宏观经济政策对 | ./xwdt/xwfb/202611/t20261125_1409066.html
+   国家发展改革委组织召开三峡水运新通道建设有关会议                 | ./xwdt/xwfb/202611/t20261125_1409064.html
+   习近平总书记重要讲话为我国文艺事业繁荣发展指明方向                | https://www.news.cn/politics/leaders/20261209/9199d38319d34461a9cff7bb97919c82/c.html
+   习近平致电祝贺内韦斯当选连任佛得角总统                      | https://www.news.cn/politics/leaders/20261209/c5a6e4bd982d4b3b879db4f082e6d5f6/c.html
+   以习近平同志为核心的党中央引领“十五五”开局之年中国经济向新向优向好       | http://www.xinhuanet.com/politics/leaders/20261209/e2d9486dec66481fb65dcea02bc0a02b/c.html
+   习近平会见波兰总理图斯克                             | https://www.news.cn/politics/leaders/20261208/b097393967d844f5a63557aa83cbcc94/c.html
+
+===== ndrc-xwdt  (54 anchors)
+-- URL 形态 top:
+      5  ./xwfb/#/t#_#.html
+      5  ./tzgg/#/t#_#.html
+      5  ./dt/dfdt/#/t#_#.html
+      4  ./dt/sjdt/#/t#_#.html
+      3  ../fzggw/wld/zhb/zyhd/#/t#_#.html
+      2  ./xwfb/
+      2  ./tzgg/
+      2  ./dt/wlddt/
+      2  ./dt/sjdt/
+      2  ./dt/dfdt/
+-- 带日期的链接样本:
+   支持澳门全面参与和助力“一带一路”建设第八次联席会议在北京召开          | ./xwfb/202612/t20261210_1410518.html
+   昆山深化两岸产业合作试验区部省际联席会议第十四次会议在北京召开          | ./xwfb/202612/t20261207_1410448.html
+   国家发展改革委举办第十六届中青年干部经济研讨会                  | ./xwfb/202612/t20261204_1410425.html
+   国家发展改革委召开黄河流域生态保护和高质量发展重大项目谋划储备工作部署会     | ./xwfb/202612/t20261204_1410426.html
+   周海兵副主任会见巴基斯坦计划发展和特别任务部部长伊克巴尔             | ./xwfb/202611/t20261130_1409140.html
+   关于印发《虚拟电厂参与电力市场交易工作指引》的通知                | ./tzgg/202612/t20261201_1409186.html
+   关于发布对外投资管理办法配套格式文本(2026年版)的通知            | ./tzgg/202611/t20261126_1409103.html
+   关于印发《“一老一小”服务体系建设实施方案》的通知                | ./tzgg/202611/t20261123_1409026.html
+   2027年粮食进口关税配额申请企业信息公示                    | ./tzgg/202611/t20261120_1408996.html
+   关于印发《“十五五”新型储能实施方案》的通知                   | ./tzgg/202611/t20261113_1408811.html
+   支持澳门全面参与和助力“一带一路”建设第八次联席会议在北京召开          | ../fzggw/wld/zhb/zyhd/202612/t20261210_1410517.html
+   昆山深化两岸产业合作试验区部省际联席会议第十四次会议在北京召开          | ../fzggw/wld/zhb/zyhd/202612/t20261208_1410452.html
+
+===== ah.gov  (171 anchors)
+-- URL 形态 top:
+     36  javascript:void(#)
+     17  https://www.ah.gov.cn/public/#/#.html
+     17  https://www.ah.gov.cn/content/article/#
+      6  https://www.ah.gov.cn/zwyw/jryw/#.html
+      6  https://www.ah.gov.cn/zwyw/mtjj/#.html
+      6  https://www.ah.gov.cn/zwgk/zctc/#.html
+      5  https://www.ah.gov.cn/zwyw/zyzz/#.html
+      5  https://www.ah.gov.cn/zwyw/ztzl/szfcwhy/syssytgnxzdsxx/#n/#.html
+      5  /site/tpl/#?id=#
+      4  https://www.ah.gov.cn/zwyw/dzy/#.html
+-- 带日期的链接样本:
+-- 无日期链接，全部样本:
+   无障碍                                      | javascript:void(0)
+   长者版                                      | javascript:void(0)
+   登录                                       | javascript:void(0)
+   繁體                                       | javascript:void(0)
+   英文版                                      | http://english.ah.gov.cn
+   手机版                                      | javascript:void(0)
+   首 页                                      | /index.html
+   省长之窗                                     | /szf/index.html
+   政务公开                                     | /public/index.html
+   皖事通办                                     | /zwfw/index.html
+   互动交流                                     | /zmhd/index.html
+   政府数据                                     | /zfsj/index.html
+   徽风皖韵                                     | /hfwy/index.html
+   首页                                       | /index.html
+   省长之窗                                     | /szf/index.html
+   政务公开                                     | /public/index.html
+   皖事通办                                     | /zwfw/index.html
+   互动交流                                     | /zmhd/index.html
+   政府数据                                     | /zfsj/index.html
+   徽风皖韵                                     | /hfwy/index.html
+
+===== fzggw.ah  (135 anchors)
+-- URL 形态 top:
+     22  https://fzggw.ah.gov.cn/public/#/#.html
+     12  https://fzggw.ah.gov.cn/ywdt/fgyw/#.html
+     10  https://fzggw.ah.gov.cn/ywdt/dzyxx/#.html
+     10  https://fzggw.ah.gov.cn/ywdt/szfxx/#.html
+     10  https://fzggw.ah.gov.cn/ywdt/mtjj/#.html
+      9  https://fzggw.ah.gov.cn/ywdt/gzdt/#.html
+      6  https://fzggw.ah.gov.cn/gzcy/xwfbh/#.html
+      6  https://fzggw.ah.gov.cn/ywdt/tzgg/#.html
+      6  https://fzggw.ah.gov.cn/ywdt/sxcz/#.html
+      5  javascript:void(#)
+-- 带日期的链接样本:
+-- 无日期链接，全部样本:
+   网上办公                                     | https://fzggwoa.in.ah.cn:6890/EpointOA9/
+   简繁体                                      | javascript:void(0)
+   网站首页                                     | /index.html
+   机构设置                                     | /fgwjj/index.html
+   要闻动态                                     | /ywdt/index.html
+   政务公开                                     | /public/column/7011?type=2
+   政务服务                                     | /zwfw/index.html
+   互动交流                                     | /gzcy/index.html
+   首页                                       | /index.html
+   机构                                       | /fgwjj/index.html
+   要闻                                       | /ywdt/index.html
+   公开                                       | /public/column/7011?type=2
+   办事                                       | /zwfw/index.html
+   互动                                       | /gzcy/index.html
+   马鞍山长江公铁大桥公路桥开通试运营                        | https://fzggw.ah.gov.cn/ywdt/gzdt/150756831.html
+   省发展改革委传达学习党的二十届五中全会精神                    | https://fzggw.ah.gov.cn/ywdt/fgyw/150722871.html
+   淮蚌、淮阜、巢马三条高铁同日开始试运行                      | https://fzggw.ah.gov.cn/ywdt/gzdt/150714741.html
+   省发展改革委召开党组扩大会议传达学习省第十二次党代会和 省委十二届一次全会精神  | https://fzggw.ah.gov.cn/ywdt/fgyw/150713921.html
+   泗洪至蚌埠高速公路皖苏省界至五河段正式通车                    | https://fzggw.ah.gov.cn/ywdt/gzdt/150710581.html
+   时政要闻                                     | javascript:void(0)

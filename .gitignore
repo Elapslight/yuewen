@@ -1,0 +1,28 @@
+# ---- 构建与工具缓存（很大，不入库） ----
+.nuget/
+.dotnet-home/
+.build-tmp/
+_verify/
+src/**/bin/
+src/**/obj/
+.vs/
+*.user
+*.suo
+
+# ---- 发布产物（用 Releases 分发，不放进 git 历史） ----
+dist/
+
+# ---- 运行期数据：data 目录可能含 API Key / 个人信息，绝不入库 ----
+data/
+captures/
+*.bak
+*.log
+startup.log
+crash.log
+smoke-report.txt
+selftest-report.txt
+
+# ---- 系统杂项 ----
+.DS_Store
+Thumbs.db
+desktop.ini
