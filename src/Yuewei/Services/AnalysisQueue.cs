@@ -53,7 +53,7 @@ public sealed class AnalysisQueue : IDisposable
 
     public void EnqueueAllPending()
     {
-        var pending = _state.Articles.Where(a => a.AnalysisState == AnalysisState.Pending).ToList();
+        var pending = _state.SnapshotArticles().Where(a => a.AnalysisState == AnalysisState.Pending).ToList();
         if (pending.Count > 0) Enqueue(pending);
     }
 

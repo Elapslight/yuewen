@@ -360,6 +360,17 @@ public sealed class MainViewModel : ObservableObject
 
     public void ShowToast(string message, ToastKind kind = ToastKind.Info, double seconds = 0)
     {
+        // Toast can be raised from a background thread (e.g. "抓到 N 条新信息" after a crawl).
+        // ObservableCollection may only be touched on the UI thread — otherwise the ItemsControl
+        // that renders the banner sees an inconsistent change sequence and throws.
+        var app = Application.Current;
+        if (app != null && !app.Dispatcher.CheckAccess())
+        {
+            app.Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                new Action(() => ShowToast(message, kind, seconds)));
+            return;
+        }
+
         // only keep a short stack; older toasts are noise
         while (Toasts.Count >= 3) Toasts.RemoveAt(0);
         var toast = new ToastMessage { Message = message, Kind = kind };

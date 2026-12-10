@@ -72,7 +72,8 @@ public partial class App : Application
         // Dev/debug modes (--capture) deliberately bypass it so UI captures work even while a
         // normal instance is open.
         var allowMulti = args.Contains("--allow-multi") || args.Contains("--capture") ||
-                         args.Contains("--analyze-smoke") || args.Contains("--layout-smoke");
+                         args.Contains("--analyze-smoke") || args.Contains("--layout-smoke") ||
+                         args.Contains("--thread-smoke");
         if (!allowMulti && !SingleInstance.Acquire())
         {
             SingleInstance.ActivateExisting();
@@ -84,7 +85,8 @@ public partial class App : Application
         AiDiagnostics.LogPath = Path.Combine(AppState.Instance.Store.Root, "ai.log");
         ThemeService.Apply(AppState.Instance.Settings.Theme);
 
-        if (args.Contains("--capture") || args.Contains("--analyze-smoke") || args.Contains("--layout-smoke"))
+        if (args.Contains("--capture") || args.Contains("--analyze-smoke") ||
+            args.Contains("--layout-smoke") || args.Contains("--thread-smoke"))
             CaptureService.SeedDemoData();
 
         _window = new MainWindow();
@@ -92,7 +94,8 @@ public partial class App : Application
 
         // Restore the modular layout before the window is shown (no flicker):
         // last module + focus mode. Dev modes start from a known state instead.
-        var devLayout = args.Contains("--capture") || args.Contains("--analyze-smoke") || args.Contains("--layout-smoke");
+        var devLayout = args.Contains("--capture") || args.Contains("--analyze-smoke") ||
+                        args.Contains("--layout-smoke") || args.Contains("--thread-smoke");
         if (devLayout) _window.Vm.ResetLayout();
         else _window.Vm.RestoreLayout();
 
@@ -109,6 +112,10 @@ public partial class App : Application
         else if (args.Contains("--layout-smoke"))
         {
             Dispatcher.BeginInvoke(new Action(async () => await LayoutSmoke.RunAsync(_window!)));
+        }
+        else if (args.Contains("--thread-smoke"))
+        {
+            Dispatcher.BeginInvoke(new Action(async () => await ThreadSmoke.RunAsync(_window!)));
         }
     }
 

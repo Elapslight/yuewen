@@ -41,7 +41,8 @@ public partial class MainWindow : Window
             Vm.Scheduler.Start();
             if (!args.Any(a => a.Equals("--capture", StringComparison.OrdinalIgnoreCase)) &&
                 !args.Any(a => a.Equals("--analyze-smoke", StringComparison.OrdinalIgnoreCase)) &&
-                !args.Any(a => a.Equals("--layout-smoke", StringComparison.OrdinalIgnoreCase)))
+                !args.Any(a => a.Equals("--layout-smoke", StringComparison.OrdinalIgnoreCase)) &&
+                !args.Any(a => a.Equals("--thread-smoke", StringComparison.OrdinalIgnoreCase)))
             {
                 Vm.Queue.EnqueueAllPending();
                 await Vm.Scheduler.CatchUpOnStartupAsync();

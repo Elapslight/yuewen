@@ -2,7 +2,7 @@
 
 > 见微知著，览要知时。
 >
-> 作者：**Elapslight** · 版本 1.0.5（2026-12）
+> 作者：**Elapslight** · 版本 1.0.6（2026-12）
 
 阅微是一款 Windows 桌面软件：按时抓取你关心的政务信息源，用你自己配置的 AI 接口把长文压缩成「信息卡」，每天汇成一页简报。所有数据都保存在本机文件夹里，不经过任何中转服务器；整个文件夹拷走就能换电脑继续用。
 
@@ -209,6 +209,20 @@ data/
 
 两个版本功能完全相同，数据目录结构一致，可互相迁移。
 
+### 首次运行被 Windows SmartScreen 拦截？
+
+程序没有购买代码签名证书，从网络下载/解压后首次运行时，Windows 可能提示
+「Microsoft Defender SmartScreen 阻止了无法识别的应用启动」。这是「未知发布者」提醒，不是查毒结果。
+
+- 最快：点提示里的「更多信息」→ 右下角会出现「仍要运行」→ 点它（只需一次）；
+- 若只看到「不运行」：右键 zip 或 `Yuewei.exe` → 属性 → 勾选「解除锁定」→ 确定，再运行；
+  或在程序目录打开 PowerShell 执行 `Get-ChildItem -Recurse | Unblock-File`；
+- 用 7-Zip 或 PowerShell `Expand-Archive` 解压通常不会带上「网络标记」，可避免该提示；
+- 只想本机长期不再提示：Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护 → 排除项，添加程序目录。
+
+> 要分发给其他人则无法靠本机设置解决：需要代码签名证书（EV 证书可立即建立信誉），
+> 否则每位用户第一次运行都会遇到一次该提示。
+
 ---
 
 ## 十三、常见问题
@@ -274,6 +288,7 @@ python tools/fetch_runtime_packs.py
 .\Yuewei.exe --selftest      # 93 项自检：编码/解析/评分/存储/AI 协议/布局偏好/真实页面基准
 .\Yuewei.exe --capture       # 把每个页面渲染成 PNG（captures/），用于视觉回归
 .\Yuewei.exe --layout-smoke  # 布局自检：专注模式、分栏比例、阅读模式、持久化（39 项断言）
+.\Yuewei.exe --thread-smoke  # 线程安全自检：后台写入/通知/保存 + 界面高频刷新（5 项断言）
 .\Yuewei.exe --analyze-smoke # 用本地 mock 接口跑完整分析流程，验证不崩溃
 .\Yuewei.exe --dump page.html selector   # 输出某页面的正文抽取结果与候选容器，便于调试选择器
 ```
@@ -296,6 +311,7 @@ yuewei/
     Assets/                   图标
     SelfTest.cs               离线自检
     LayoutSmoke.cs            布局自检（专注模式 / 分栏 / 阅读模式）
+    ThreadSmoke.cs            线程安全自检（后台写入 + 界面刷新并发）
     CaptureService.cs         页面截图（开发辅助）
     HtmlDebug.cs              解析调试（开发辅助）
   tools/                      抓取真实页面、下载运行时包的脚本
@@ -308,6 +324,15 @@ yuewei/
 ---
 
 ## 十六、版本记录
+
+**1.0.6（2026-12）**
+- 修复抓取/分析期间偶发的两个崩溃（用户 `data/crash.log` 实测复现）：
+  · 后台线程写入信息列表时界面正在刷新 → `Collection was modified; enumeration operation may not execute`；
+  · 后台通知直接修改提示字幕集合 → `某个 ItemsControl 与它的项源不一致`。
+  现在所有集合变更与快照统一回到 UI 线程，提示字幕也做了线程安全处理。
+- 修复每日简报生成时后台线程直接修改历史列表的同类隐患。
+- 新增 `--thread-smoke`：后台写入 160 条 + 通知 + 保存，同时高频刷新界面，验证无异常。
+- 使用说明补充 SmartScreen「未知发布者」提示的处理方式。
 
 **1.0.5（2026-12）**
 - 模块化布局：任一模块可按 `F11`（或点页头「专注」）进入专注模式，侧栏收起、内容占满整个窗口；页头提供图标式模块切换器，`Esc` 退出，状态会记住。

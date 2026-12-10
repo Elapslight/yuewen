@@ -9,7 +9,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>Yuewei</AssemblyName>
     <RootNamespace>Yuewei</RootNamespace>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <Product>阅微 · 信息聚合工作台</Product>
     <Company>Elapslight</Company>
     <Authors>Elapslight</Authors>

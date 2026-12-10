@@ -159,8 +159,7 @@ public sealed class ReportsViewModel : ObservableObject
         if (Selected == null) return;
         if (MessageBox.Show($"删除 {Selected.Date} 的简报？", "删除简报", MessageBoxButton.OKCancel,
                 MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        State.Digests.Remove(Selected);
-        State.MarkDirty("digests");
+        State.RemoveDigest(Selected);
         Selected = null;
         Refresh();
     }

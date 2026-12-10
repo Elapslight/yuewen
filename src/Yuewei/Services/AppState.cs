@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using System.Windows;
 using System.Windows.Threading;
 using Yuewei.Models;
 
@@ -34,6 +35,41 @@ public sealed class AppState : ObservableObject
         _saveTimer.Start();
     }
 
+    // ---------------- UI-thread marshalling ----------------
+
+    /// <summary>
+    /// ObservableCollection is not thread-safe: the crawl / analyse / digest services run on the
+    /// thread pool, and a worker inserting an article while the UI enumerates the same collection
+    /// throws "Collection was modified; enumeration operation may not execute". Every mutation and
+    /// every off-thread snapshot therefore funnels through the dispatcher. Without a WPF
+    /// Application (self-test / headless modes) the action simply runs on the calling thread.
+    /// </summary>
+    public static T OnUi<T>(Func<T> action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null || dispatcher.CheckAccess() || dispatcher.HasShutdownStarted) return action();
+        try
+        {
+            return dispatcher.Invoke(action);
+        }
+        catch (InvalidOperationException)
+        {
+            // dispatcher is shutting down — last write wins, the process is exiting anyway
+            return action();
+        }
+        catch (TaskCanceledException)
+        {
+            return action();
+        }
+    }
+
+    public static void OnUi(Action action) => OnUi(() => { action(); return true; });
+
+    /// <summary>Thread-safe copy for background workers (crawl, analyse, digest, save).</summary>
+    public List<Article> SnapshotArticles() => OnUi(() => Articles.ToList());
+
+    public List<DigestRecord> SnapshotDigests() => OnUi(() => Digests.ToList());
+
     // ---------------- startup ----------------
 
     public void Load()
@@ -60,7 +96,7 @@ public sealed class AppState : ObservableObject
         foreach (var a in articles.OrderByDescending(a => a.EffectiveTime)) Articles.Add(a);
 
         foreach (var e in Log.Entries) Logs.Add(e);
-        Log.Appended += e => { if (!Logs.Contains(e)) Logs.Add(e); };
+        Log.Appended += e => OnUi(() => { if (!Logs.Contains(e)) Logs.Add(e); });
 
         // migrate: make sure every built-in source exists after upgrades
         foreach (var def in Seed.DefaultSources())
@@ -100,11 +136,11 @@ public sealed class AppState : ObservableObject
             {
                 switch (what)
                 {
-                    case "articles": Store.Save(Store.ArticlesFile, Articles.ToList()); break;
+                    case "articles": Store.Save(Store.ArticlesFile, OnUi(() => Articles.ToList())); break;
                     case "settings": Store.Save(Store.SettingsFile, Settings); break;
-                    case "sources": Store.Save(Store.SourcesFile, Sources.ToList()); break;
-                    case "keywords": Store.Save(Store.KeywordsFile, Keywords.ToList()); break;
-                    case "digests": Store.Save(Store.DigestsFile, Digests.ToList()); break;
+                    case "sources": Store.Save(Store.SourcesFile, OnUi(() => Sources.ToList())); break;
+                    case "keywords": Store.Save(Store.KeywordsFile, OnUi(() => Keywords.ToList())); break;
+                    case "digests": Store.Save(Store.DigestsFile, OnUi(() => Digests.ToList())); break;
                 }
             }
         }
@@ -124,7 +160,9 @@ public sealed class AppState : ObservableObject
     // ---------------- queries ----------------
 
     public IEnumerable<Article> BySource(string? category) =>
-        category is null or "全部" ? Articles : Articles.Where(a => a.SourceCategory == category);
+        OnUi(() => category is null or "全部"
+            ? Articles.ToList()
+            : Articles.Where(a => a.SourceCategory == category).ToList());
 
     public List<string> SourceCategories =>
         Sources.Select(s => s.Category).Distinct().OrderBy(c => c).ToList();
@@ -132,17 +170,25 @@ public sealed class AppState : ObservableObject
     public int CountTodayUnread()
     {
         var today = DateTime.Today;
-        return Articles.Count(a => a.FetchedAt >= today && !a.IsRead);
+        return OnUi(() => Articles.Count(a => a.FetchedAt >= today && !a.IsRead));
     }
 
-    public int CountPendingAnalysis => Articles.Count(a => a.AnalysisState == AnalysisState.Pending);
+    public int CountPendingAnalysis => OnUi(() => Articles.Count(a => a.AnalysisState == AnalysisState.Pending));
 
     public List<Article> ArticlesFetchedOn(DateTime day) =>
-        Articles.Where(a => a.FetchedAt.Date == day).OrderByDescending(a => a.FetchedAt).ToList();
+        OnUi(() => Articles.Where(a => a.FetchedAt.Date == day).OrderByDescending(a => a.FetchedAt).ToList());
 
     // ---------------- mutations ----------------
 
     public bool AddArticle(Article a, out string reason)
+    {
+        string why = "";
+        var added = OnUi(() => AddArticleCore(a, out why));
+        reason = why;
+        return added;
+    }
+
+    private bool AddArticleCore(Article a, out string reason)
     {
         reason = "";
         if (string.IsNullOrWhiteSpace(a.Title) || string.IsNullOrWhiteSpace(a.Url))
@@ -167,19 +213,19 @@ public sealed class AppState : ObservableObject
         return true;
     }
 
-    public void RemoveArticle(Article a)
+    public void RemoveArticle(Article a) => OnUi(() =>
     {
         Articles.Remove(a);
         MarkDirty("articles");
-    }
+    });
 
-    public void MarkAllRead()
+    public void MarkAllRead() => OnUi(() =>
     {
         foreach (var a in Articles) a.IsRead = true;
         MarkDirty("articles");
-    }
+    });
 
-    public void ApplyRetention()
+    public void ApplyRetention() => OnUi(() =>
     {
         if (Settings.RetentionDays <= 0) return;
         var cutoff = DateTime.Now.AddDays(-Settings.RetentionDays);
@@ -190,7 +236,22 @@ public sealed class AppState : ObservableObject
             MarkDirty("articles");
             Log.Info($"按保留策略清理 {victims.Count} 条旧信息（仅删除未收藏）");
         }
-    }
+    });
+
+    /// <summary>Insert or replace a daily digest (called from the background digest phase).</summary>
+    public void UpsertDigest(DigestRecord rec) => OnUi(() =>
+    {
+        var old = Digests.FirstOrDefault(d => d.Date == rec.Date);
+        if (old != null) Digests.Remove(old);
+        Digests.Insert(0, rec);
+        MarkDirty("digests");
+    });
+
+    public void RemoveDigest(DigestRecord rec) => OnUi(() =>
+    {
+        Digests.Remove(rec);
+        MarkDirty("digests");
+    });
 
     // ---------------- backup / migrate ----------------
 
@@ -209,21 +270,25 @@ public sealed class AppState : ObservableObject
 
     public string ExportBundle(string path, bool includeKeys)
     {
-        var bundle = new PortableBundle
+        var (bundle, count) = OnUi(() =>
         {
-            Settings = CloneSettings(includeKeys),
-            Articles = Articles.ToList(),
-            Sources = Sources.ToList(),
-            Keywords = Keywords.ToList(),
-            Digests = Digests.ToList()
-        };
+            var b = new PortableBundle
+            {
+                Settings = CloneSettings(includeKeys),
+                Articles = Articles.ToList(),
+                Sources = Sources.ToList(),
+                Keywords = Keywords.ToList(),
+                Digests = Digests.ToList()
+            };
+            return (b, Articles.Count);
+        });
         var opts = new JsonSerializerOptions
         {
             WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
         };
         System.IO.File.WriteAllText(path, JsonSerializer.Serialize(bundle, opts));
-        return $"已导出 {Articles.Count} 条信息";
+        return $"已导出 {count} 条信息";
     }
 
     private AppSettings CloneSettings(bool includeKeys) => new()
@@ -270,37 +335,41 @@ public sealed class AppState : ObservableObject
             PropertyNameCaseInsensitive = true
         }) ?? throw new InvalidDataException("文件格式不正确");
 
-        if (!merge)
+        var added = OnUi(() =>
         {
-            Articles.Clear();
-            Sources.Clear();
-            Keywords.Clear();
-            Digests.Clear();
-        }
+            if (!merge)
+            {
+                Articles.Clear();
+                Sources.Clear();
+                Keywords.Clear();
+                Digests.Clear();
+            }
 
-        var added = 0;
-        foreach (var a in bundle.Articles ?? new List<Article>())
-        {
-            if (AddArticle(a, out _)) added++;
-        }
-        foreach (var s in bundle.Sources ?? new List<SourceSite>())
-        {
-            if (Sources.All(x => x.Id != s.Id)) { Sources.Add(s); }
-        }
-        foreach (var k in bundle.Keywords ?? new List<Keyword>())
-        {
-            if (Keywords.All(x => x.Text != k.Text)) { Keywords.Add(k); }
-        }
-        foreach (var d in bundle.Digests ?? new List<DigestRecord>())
-        {
-            if (Digests.All(x => x.Id != d.Id)) Digests.Add(d);
-        }
-        if (bundle.Settings != null && (string.IsNullOrWhiteSpace(Settings.ApiKey) || !merge))
-        {
-            // keep imported keys only when merging into an unconfigured install
-            if (!string.IsNullOrWhiteSpace(bundle.Settings.ApiKey) || !merge)
-                Settings.ApiKey = bundle.Settings.ApiKey;
-        }
+            var count = 0;
+            foreach (var a in bundle.Articles ?? new List<Article>())
+            {
+                if (AddArticle(a, out _)) count++;
+            }
+            foreach (var s in bundle.Sources ?? new List<SourceSite>())
+            {
+                if (Sources.All(x => x.Id != s.Id)) { Sources.Add(s); }
+            }
+            foreach (var k in bundle.Keywords ?? new List<Keyword>())
+            {
+                if (Keywords.All(x => x.Text != k.Text)) { Keywords.Add(k); }
+            }
+            foreach (var d in bundle.Digests ?? new List<DigestRecord>())
+            {
+                if (Digests.All(x => x.Id != d.Id)) Digests.Add(d);
+            }
+            if (bundle.Settings != null && (string.IsNullOrWhiteSpace(Settings.ApiKey) || !merge))
+            {
+                // keep imported keys only when merging into an unconfigured install
+                if (!string.IsNullOrWhiteSpace(bundle.Settings.ApiKey) || !merge)
+                    Settings.ApiKey = bundle.Settings.ApiKey;
+            }
+            return count;
+        });
         SaveAllNow();
         return $"已导入 {added} 条信息";
     }

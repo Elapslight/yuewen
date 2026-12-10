@@ -129,7 +129,7 @@ public sealed class RunCoordinator
         var crawler = new CrawlService(web, _state.Settings, scoring);
         crawler.OnLog += e => Report(e.Message, RunPhase.Crawling);
 
-        var existing = _state.Articles.ToList();
+        var existing = _state.SnapshotArticles();
         var fresh = new List<Article>();
         foreach (var site in sites)
         {
@@ -201,7 +201,7 @@ public sealed class RunCoordinator
     private async Task AnalyzePhaseAsync(CancellationToken ct)
     {
         Progress.Phase = RunPhase.Analyzing;
-        var candidates = _state.Articles
+        var candidates = _state.SnapshotArticles()
             .Where(a => a.AnalysisState is AnalysisState.None or AnalysisState.Pending or AnalysisState.Failed)
             .Where(a => !_state.Settings.FilterEnabled || !_state.Settings.FilterRequireKeyword || a.KeywordsHit.Count > 0)
             .Where(a => !_state.Settings.FilterEnabled || a.Relevance >= _state.Settings.FilterAIThreshold)
@@ -264,10 +264,7 @@ public sealed class RunCoordinator
             ArticleCount = items.Count,
             Model = _state.Settings.Model
         };
-        var old = _state.Digests.FirstOrDefault(d => d.Date == label);
-        if (old != null) _state.Digests.Remove(old);
-        _state.Digests.Insert(0, rec);
-        _state.MarkDirty("digests");
+        _state.UpsertDigest(rec);
         Log.Ok($"已生成 {label} 每日简报");
         return rec;
     }
