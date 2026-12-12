@@ -305,19 +305,22 @@ public sealed class MainViewModel : ObservableObject
 
     public AsyncCommand GenerateDigestCommand => _digest ??= new AsyncCommand(async () =>
     {
-        if (!EnsureAiConfigured("生成简报")) return;
+        // No hard AI gate any more: without an AI answer the runner falls back to a local
+        // digest, so「生成今日简报」always produces something usable.
         try
         {
             var rec = await Runner.GenerateDigestAsync(DateTime.Today);
             if (rec != null)
             {
-                ShowToast("今日简报已生成", ToastKind.Success);
+                ShowToast(rec.Model.Contains("本地汇总") ? "今日简报已生成（本地汇总，未用 AI）" : "今日简报已生成",
+                    ToastKind.Success);
                 Reports.Refresh();
                 Navigate("reports");
             }
             else
             {
-                ShowToast("暂时没有可汇总的条目：需要当天已抓取且已完成分析的条目", ToastKind.Warning, 6);
+                ShowToast("无法生成简报：" + (string.IsNullOrWhiteSpace(Runner.Progress.Message)
+                    ? "今天还没有抓取到信息" : Runner.Progress.Message), ToastKind.Warning, 7);
             }
         }
         catch (Exception ex)

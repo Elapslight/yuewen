@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Yuewei.Models;
 
 namespace Yuewei.Services;
@@ -240,32 +241,103 @@ public sealed class RunCoordinator
     public async Task<DigestRecord?> GenerateDigestAsync(DateTime day, CancellationToken ct = default)
     {
         var label = day.ToString("yyyy-MM-dd");
-        var items = _state.ArticlesFetchedOn(day)
-            .Where(a => a.AnalysisState == AnalysisState.Done)
-            .ToList();
+        var todayItems = _state.ArticlesFetchedOn(day);
+        var analyzed = todayItems.Where(a => a.AnalysisState == AnalysisState.Done).ToList();
+        // 分析完成的优先；一条都没有也能生成，只是退回当天全部条目（AI 失败时同样走本地汇总）
+        var items = analyzed.Count > 0 ? analyzed : todayItems;
         if (items.Count == 0)
         {
-            Report("当天没有已完成分析的条目，无法生成简报", RunPhase.Digest);
-            return null;
-        }
-        if (!_ai.IsConfigured)
-        {
-            Report("尚未配置 AI 接口，无法生成简报", RunPhase.Digest);
+            Report($"今天还没有抓取到信息，无法生成 {label} 简报", RunPhase.Digest);
             return null;
         }
 
         Progress.Phase = RunPhase.Digest;
-        Report($"正在生成 {label} 简报（{items.Count} 条）", RunPhase.Digest);
-        var md = await _ai.DigestAsync(label, items, ct).ConfigureAwait(false);
+        var model = _state.Settings.Model;
+        var md = "";
+        if (_ai.IsConfigured)
+        {
+            Report($"正在生成 {label} 简报（{items.Count} 条）", RunPhase.Digest);
+            try
+            {
+                md = (await _ai.DigestAsync(label, items, ct).ConfigureAwait(false)).Trim();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                Log.Warn("AI 简报生成失败，改用本地汇总：" + ex.Message);
+                md = "";
+            }
+        }
+        if (string.IsNullOrWhiteSpace(md))
+        {
+            // Never leave the user with "无法生成": build the digest locally from the analysed
+            // summaries so 每日简报 always has something usable, even without an AI answer.
+            md = BuildLocalDigest(label, items, _ai.IsConfigured);
+            model = _state.Settings.Model + " · 本地汇总";
+            Report($"AI 未返回可用正文，已用本地汇总生成 {label} 简报（{items.Count} 条）", RunPhase.Digest);
+            Log.Warn("已用本地汇总生成每日简报（AI 未返回可用正文）");
+        }
+
         var rec = new DigestRecord
         {
             Date = label,
             Markdown = md,
             ArticleCount = items.Count,
-            Model = _state.Settings.Model
+            Model = model
         };
         _state.UpsertDigest(rec);
         Log.Ok($"已生成 {label} 每日简报");
         return rec;
+    }
+
+    /// <summary>Offline fallback digest: no AI involved, only facts already stored in the articles.</summary>
+    public static string BuildLocalDigest(string label, IReadOnlyList<Article> items, bool aiAttempted)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"# {label} 每日简报");
+        sb.AppendLine();
+        sb.AppendLine($"> 共 {items.Count} 条 · 本地汇总" +
+                      (aiAttempted ? "（AI 未返回可用正文，已自动回退）" : "（未配置 AI 接口）"));
+        sb.AppendLine();
+
+        var top = items.OrderByDescending(a => a.Relevance).ThenByDescending(a => a.EffectiveTime).Take(5).ToList();
+        sb.AppendLine("## 今日要点");
+        for (var i = 0; i < top.Count; i++)
+            sb.AppendLine($"{i + 1}. 【{GroupOf(top[i])}】{TitleOf(top[i])} — {BlurbOf(top[i])}");
+        sb.AppendLine();
+
+        sb.AppendLine("## 按来源分类");
+        foreach (var group in items
+                     .GroupBy(GroupOf)
+                     .OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            sb.AppendLine();
+            sb.AppendLine($"### {group.Key}");
+            sb.AppendLine();
+            foreach (var a in group.OrderByDescending(x => x.Relevance).ThenByDescending(x => x.EffectiveTime))
+                sb.AppendLine($"- **{TitleOf(a)}** — {BlurbOf(a)}");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("## 说明");
+        sb.AppendLine("本简报在 AI 接口不可用或未返回正文时由本地汇总生成，仅依据已抓取的标题与摘要，未做推断。");
+        return sb.ToString();
+
+        static string GroupOf(Article a) =>
+            string.IsNullOrWhiteSpace(a.SourceCategory) ? "其他" : a.SourceCategory;
+
+        static string TitleOf(Article a) => a.Title.Trim();
+
+        static string BlurbOf(Article a)
+        {
+            var text = a.Summary?.Trim();
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                var content = (a.Content ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+                text = content.Length > 80 ? content[..80] + "…" : content;
+            }
+            if (string.IsNullOrWhiteSpace(text)) text = "（暂无摘要）";
+            return text.Length > 90 ? text[..90] + "…" : text;
+        }
     }
 }

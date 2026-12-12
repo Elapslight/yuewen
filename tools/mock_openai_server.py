@@ -6,6 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 18765
 
+_reasoning_once_calls = 0
+_reasoning_once_lock = threading.Lock()
+
 def reply(handler, status, payload):
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     handler.send_response(status)
@@ -51,6 +54,21 @@ class H(BaseHTTPRequestHandler):
         if model == "reasoning":
             return reply(self, 200, {"choices": [{
                 "message": {"role": "assistant", "content": "", "reasoning_content": "思考后结论：可用"},
+                "finish_reason": "stop"}]})
+        if model == "reasoning-once":
+            # first answer: reasoning only (content=""), retry: a proper answer.
+            # Verifies AiService.ChatAsync's single automatic retry (v1.1.2).
+            global _reasoning_once_calls
+            with _reasoning_once_lock:
+                _reasoning_once_calls += 1
+                first = _reasoning_once_calls == 1
+            if first:
+                return reply(self, 200, {"choices": [{
+                    "message": {"role": "assistant", "content": "",
+                                "reasoning_content": "我需要先想一想……（第一次只给推理）"},
+                    "finish_reason": "stop"}]})
+            return reply(self, 200, {"choices": [{
+                "message": {"role": "assistant", "content": "重试后可用"},
                 "finish_reason": "stop"}]})
         if model == "delay":
             time.sleep(2)

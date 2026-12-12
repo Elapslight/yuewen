@@ -23,7 +23,9 @@ public sealed class SchedulerService : IDisposable
         _run = run;
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
         _timer.Tick += (_, _) => Tick();
-        _lastRunDate = DateTime.Today.ToString("yyyy-MM-dd"); // app-launch catch-up happens explicitly
+        // Do NOT seed this with today's date: the "already ran today" check is shared by the
+        // launch catch-up, so seeding today silently disabled both the morning catch-up and
+        // the in-session tick (v1.1.1 bug: 关机错过 8 点后重开程序不补跑).
     }
 
     public void Start() => _timer.Start();
@@ -37,14 +39,11 @@ public sealed class SchedulerService : IDisposable
         if (_run.Progress.Running) return;
 
         var now = DateTime.Now;
-        if (!TryParseTime(_state.Settings.DailyTime, out var hh, out var mm))
-        {
-            hh = 8; mm = 0;
-        }
-        var due = now.Date.AddHours(hh).AddMinutes(mm);
-        var today = now.ToString("yyyy-MM-dd");
-        if (now < due || AlreadyRanToday(today)) return;
+        if (!IsDue(now, _state.Settings.DailyTime, _state.Settings.LastRunDate, _lastRunDate, out _, out var hh, out var mm))
+            return;
 
+        var today = now.ToString("yyyy-MM-dd");
+        if (AlreadyRanToday(today)) return; // runs.log fallback for data folders created by older builds
         _lastRunDate = today;
         OnNote?.Invoke($"定时任务开始（每日 {hh:00}:{mm:00}）");
         Log.Info($"定时任务触发：每日 {_state.Settings.DailyTime}");
@@ -57,28 +56,37 @@ public sealed class SchedulerService : IDisposable
     public async Task CatchUpOnStartupAsync()
     {
         if (!_state.Settings.DailyEnabled) return;
-        if (!TryParseTime(_state.Settings.DailyTime, out var hh, out var mm)) return;
         var now = DateTime.Now;
-        var due = now.Date.AddHours(hh).AddMinutes(mm);
-        var today = now.ToString("yyyy-MM-dd");
-
-        if (AlreadyRanToday(today))
-        {
-            _lastRunDate = today;
+        if (!IsDue(now, _state.Settings.DailyTime, _state.Settings.LastRunDate, _lastRunDate, out _, out _, out _))
             return;
-        }
-        if (now < due) return; // today's slot is still ahead
 
+        var today = now.ToString("yyyy-MM-dd");
+        if (AlreadyRanToday(today)) return; // runs.log fallback for data folders created by older builds
         _lastRunDate = today;
         OnNote?.Invoke("检测到今日定时任务尚未执行，正在补跑…");
-        Log.Info("启动补跑：今日定时任务尚未执行");
+        Log.Info("启动补跑：今日定时任务尚未执行（上次 " +
+                 (string.IsNullOrWhiteSpace(_state.Settings.LastRunDate) ? "从未运行" : _state.Settings.LastRunDate) + "）");
         await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(true);
         await _run.RunAsync(crawl: true, analyze: _state.Settings.AutoAnalyzeNew, digest: false).ConfigureAwait(true);
     }
 
-    /// <summary>Single source of truth for "was today's collection already attempted?".
-    /// Settings are authoritative (written before the run, so an interrupted run still counts);
-    /// runs.log stays as a fallback for data folders created by older builds.</summary>
+    /// <summary>
+    /// Pure decision logic shared by the 20 s tick and the launch catch-up, and covered by
+    /// <c>--selftest</c>: returns true only when the configured daily slot has passed today
+    /// and no attempt has been recorded for today yet.
+    /// </summary>
+    public static bool IsDue(DateTime now, string? dailyTime, string? lastRunDate, string? sessionRunDate,
+        out DateTime due, out int hh, out int mm)
+    {
+        if (!TryParseTime(dailyTime, out hh, out mm)) { hh = 8; mm = 0; }
+        due = now.Date.AddHours(hh).AddMinutes(mm);
+        if (now < due) return false;
+        var today = now.ToString("yyyy-MM-dd");
+        if (string.Equals(lastRunDate, today, StringComparison.Ordinal)) return false;
+        if (string.Equals(sessionRunDate, today, StringComparison.Ordinal)) return false;
+        return true;
+    }
+
     private bool AlreadyRanToday(string today)
     {
         if (string.Equals(_state.Settings.LastRunDate, today, StringComparison.Ordinal)) return true;

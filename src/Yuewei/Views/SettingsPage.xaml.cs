@@ -132,9 +132,21 @@ public partial class SettingsPage : UserControl
     private void OnAddKeyword(object sender, RoutedEventArgs e)
     {
         if (Vm == null) return;
+        var before = Vm.Keywords.Count;
         Vm.AddKeyword(NewKeywordBox.Text, NewGroupBox.Text);
         NewKeywordBox.Text = "";
         NewGroupBox.Text = "";
+
+        // v1.1.2: the chip list sits below the fold — scroll the newly added keyword into view
+        // so "添加后看不到录入内容" cannot happen again.
+        if (Vm.Keywords.Count > before)
+        {
+            KeywordList.UpdateLayout();
+            if (KeywordList.ItemContainerGenerator.ContainerFromIndex(Vm.Keywords.Count - 1) is FrameworkElement chip)
+                chip.BringIntoView();
+            else
+                KeywordList.BringIntoView();
+        }
     }
 
     private void OnRemoveKeyword(object sender, RoutedEventArgs e)

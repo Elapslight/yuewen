@@ -200,6 +200,37 @@ public sealed class AiService
     public async Task<string> ChatAsync(string system, string user, int maxTokens, double temperature,
         CancellationToken ct = default)
     {
+        var extraSystem = "";
+        var tokens = maxTokens;
+        for (var attempt = 0; ; attempt++)
+        {
+            var (text, hasReasoning, finish) =
+                await SendChatOnceAsync(system + extraSystem, user, tokens, temperature, ct).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(text)) return text;
+
+            if (attempt == 0 && hasReasoning)
+            {
+                // Reasoning-style providers (deepseek-reasoner / some gateways) sometimes spend the
+                // whole max_tokens budget on reasoning_content and return content="". Showing the
+                // thinking trace as the answer produced nonsense digests, so retry once with more
+                // room and an explicit "answer only" instruction.
+                tokens = Math.Clamp(maxTokens * 2 + 600, maxTokens + 400, 8000);
+                extraSystem = "\n\n请在最终回答中直接给出结果，不要复述推理或思考过程。";
+                AiDiagnostics.Write($"reasoning-only response → retry  model={_settings.Model}  max_tokens={tokens}");
+                continue;
+            }
+
+            throw new AiException(finish == "length"
+                ? "模型输出被截断（finish_reason=length）：请调大「单次输出上限」或降低推理深度后重试"
+                : hasReasoning
+                    ? "模型只返回了推理过程，没有输出正文：当前模型可能把输出额度用在了推理上，建议改用 deepseek-chat 等非推理模型，或调大「单次输出上限」后重试"
+                    : "模型返回为空，请换一个模型或稍后重试");
+        }
+    }
+
+    private async Task<(string Text, bool HasReasoning, string? Finish)> SendChatOnceAsync(
+        string system, string user, int maxTokens, double temperature, CancellationToken ct)
+    {
         var problem = ConfigurationProblem;
         if (problem != null) throw new AiException(problem);
         if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var endpointUri))
@@ -277,19 +308,13 @@ public sealed class AiService
                     var choice = choices[0];
                     var msg = choice.GetProperty("message");
                     var text = ExtractMessageText(msg);
-                    if (string.IsNullOrWhiteSpace(text) && msg.TryGetProperty("reasoning_content", out var rc)
-                        && rc.ValueKind == JsonValueKind.String)
-                        text = rc.GetString() ?? ""; // reasoning models occasionally leave content empty
-                    if (string.IsNullOrWhiteSpace(text))
-                    {
-                        var finish = choice.TryGetProperty("finish_reason", out var fr) && fr.ValueKind == JsonValueKind.String
-                            ? fr.GetString()
-                            : null;
-                        throw new AiException(finish == "length"
-                            ? "模型输出被截断（finish_reason=length）：请调大「单次输出上限」或降低推理深度"
-                            : "模型返回为空，请换一个模型或稍后重试");
-                    }
-                    return text;
+                    var hasReasoning = msg.TryGetProperty("reasoning_content", out var rc)
+                                       && rc.ValueKind == JsonValueKind.String
+                                       && !string.IsNullOrWhiteSpace(rc.GetString());
+                    var finish = choice.TryGetProperty("finish_reason", out var fr) && fr.ValueKind == JsonValueKind.String
+                        ? fr.GetString()
+                        : null;
+                    return (text, hasReasoning, finish);
                 }
                 catch (JsonException)
                 {

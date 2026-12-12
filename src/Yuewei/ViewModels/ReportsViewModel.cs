@@ -94,12 +94,17 @@ public sealed class ReportsViewModel : ObservableObject
             {
                 Refresh();
                 Selected = Digests.FirstOrDefault(d => d.Id == rec.Id);
-                Status = "简报已生成";
-                _root.ShowToast("简报已生成", ToastKind.Success);
+                var local = rec.Model.Contains("本地汇总");
+                Status = local ? "已生成（本地汇总）" : "简报已生成";
+                _root.ShowToast(local ? "简报已生成（AI 未返回正文，已用本地汇总）" : "简报已生成",
+                    local ? ToastKind.Warning : ToastKind.Success);
             }
             else
             {
-                Status = "没有可用于汇总的已分析条目";
+                Status = string.IsNullOrWhiteSpace(_root.Runner.Progress.Message)
+                    ? "没有可用于汇总的条目"
+                    : _root.Runner.Progress.Message;
+                _root.ShowToast("无法生成简报：" + Status, ToastKind.Warning, 6);
             }
         }
         catch (Exception ex)

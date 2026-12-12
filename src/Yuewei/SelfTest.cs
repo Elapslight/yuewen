@@ -49,6 +49,9 @@ public static class SelfTest
         Section("富文本标注");
         TestRichText();
 
+        Section("定时补跑与简报兜底");
+        TestSchedulerAndDigest();
+
         Section("AI 接口协议");
         TestPromptAndParse();
         TestJsonExtraction();
@@ -447,6 +450,52 @@ public static class SelfTest
         Check("局部字号随注解 XAML 往返",
             backSize is double back && Math.Abs(back - 21) < 0.01, backSize?.ToString() ?? "null");
         Check("文章字号字段默认 0", Math.Abs(new Article().AnnotationFontSize) < 1e-9);
+    }
+
+    private static void TestSchedulerAndDigest()
+    {
+        var today = new DateTime(2026, 12, 12);
+        var yesterday = "2026-12-11";
+
+        // v1.1.2 regression: the scheduler used to seed "ran today" at construction, which
+        // silently disabled both the launch catch-up and the 8:00 tick.
+        Check("关机错过 8 点后启动应补跑",
+            SchedulerService.IsDue(today.AddHours(9), "08:00", yesterday, "", out _, out _, out _));
+        Check("8 点之前不补跑",
+            !SchedulerService.IsDue(today.AddHours(7), "08:00", yesterday, "", out _, out _, out _));
+        Check("当天已跑过则不重复",
+            !SchedulerService.IsDue(today.AddHours(9), "08:00", "2026-12-12", "", out _, out _, out _));
+        Check("本次会话已跑过则不重复",
+            !SchedulerService.IsDue(today.AddHours(9), "08:00", yesterday, "2026-12-12", out _, out _, out _));
+        Check("时间格式异常时按 08:00 判定",
+            SchedulerService.IsDue(today.AddHours(9), "not-a-time", yesterday, "", out var due, out _, out _) &&
+            due.Hour == 8);
+
+        var articles = new List<Article>
+        {
+            new()
+            {
+                Title = "关于促进数据产业发展的意见",
+                SourceCategory = "国家政策",
+                Summary = "提出培育数据产业集聚区。",
+                Relevance = 5,
+                AnalysisState = AnalysisState.Done
+            },
+            new()
+            {
+                Title = "安徽省新能源专项资金申报",
+                SourceCategory = "地方政务",
+                Summary = "单个项目最高补助2000万元。",
+                Relevance = 4,
+                AnalysisState = AnalysisState.Done
+            }
+        };
+        var md = RunCoordinator.BuildLocalDigest("2026-12-12", articles, aiAttempted: false);
+        Check("本地汇总简报包含标题与要点", md.Contains("# 2026-12-12 每日简报") && md.Contains("## 今日要点"),
+            md.Length + " 字符");
+        Check("本地汇总简报分组并注明来源",
+            md.Contains("### 国家政策") && md.Contains("### 地方政务") && md.Contains("未配置 AI 接口"));
+        Check("本地汇总简报不臆造内容", md.Contains("未做推断"));
     }
 
     private static void TestSerialization()

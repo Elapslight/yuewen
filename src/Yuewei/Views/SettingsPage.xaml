@@ -102,12 +102,15 @@
                                         BorderBrush="{DynamicResource B.BorderStrong}" BorderThickness="1">
                                     <Grid>
                                         <PasswordBox x:Name="KeyBox" Style="{x:Null}" Height="34" BorderThickness="0"
+                                                     Tag="api-key-mask"
                                                      Background="Transparent"
                                                      Foreground="{DynamicResource B.Text}"
                                                      CaretBrush="{DynamicResource B.Accent}"
                                                      FontSize="13" Padding="10,0" VerticalContentAlignment="Center"
                                                      PasswordChar="●" PasswordChanged="OnKeyChanged" />
                                         <TextBox x:Name="KeyBoxPlain" Style="{StaticResource Input}" Height="34"
+                                                 Tag="api-key-plain"
+                                                 Padding="10,0" VerticalContentAlignment="Center"
                                                  BorderThickness="0" Background="Transparent"
                                                  Visibility="Collapsed" FontFamily="{StaticResource F.Mono}" FontSize="12"
                                                  TextChanged="OnPlainKeyChanged" />
@@ -118,6 +121,7 @@
                             </StackPanel>
                             <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Orientation="Horizontal">
                                 <Button x:Name="KeyEyeButton" Style="{StaticResource BtnGhost}" Content="&#xE7B3;"
+                                        Tag="api-key-eye"
                                         FontFamily="{StaticResource F.Icon}" Click="OnToggleKeyVisibility"
                                         Height="36" Width="40" ToolTip="显示/隐藏明文"
                                         AutomationProperties.Name="显示或隐藏 API Key" />
@@ -385,15 +389,17 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <TextBox x:Name="NewKeywordBox" Style="{StaticResource Input}" Width="150" Height="32"
-                                         Tag="新关键词" />
+                                         Tag="新关键词" Padding="10,0" VerticalContentAlignment="Center" />
                                 <TextBox x:Name="NewGroupBox" Style="{StaticResource Input}" Width="90" Height="32" Margin="6,0,0,0"
-                                         Tag="分组" />
-                                <Button Style="{StaticResource BtnPrimary}" Content="添加" Click="OnAddKeyword" Height="32" Margin="6,0,0,0" />
-                                <Button Style="{StaticResource BtnGhost}" Content="恢复默认" Click="OnResetKeywords" Height="32" Margin="4,0,0,0" />
+                                         Tag="分组" Padding="10,0" VerticalContentAlignment="Center" />
+                                <Button Style="{StaticResource BtnPrimary}" Content="添加" Tag="keyword-add"
+                                        Click="OnAddKeyword" Height="32" Margin="6,0,0,0" />
+                                <Button Style="{StaticResource BtnGhost}" Content="恢复默认" Tag="keyword-reset"
+                                        Click="OnResetKeywords" Height="32" Margin="4,0,0,0" />
                             </StackPanel>
                         </Grid>
 
-                        <ItemsControl ItemsSource="{Binding Keywords}" Margin="0,14,0,0">
+                        <ItemsControl x:Name="KeywordList" ItemsSource="{Binding Keywords}" Margin="0,14,0,0">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel />
@@ -567,8 +573,9 @@
                 </Border>
 
                 <StackPanel Margin="2,0,0,20">
-                    <TextBlock Text="阅微 v1.0 · Elapslight   |   本软件不向任何服务器回传数据；AI 请求只发往你填写的接口地址。"
-                               Style="{StaticResource T.Caption}" />
+                    <TextBlock Style="{StaticResource T.Caption}">
+                        <Run Text="阅微 " /><Run Text="{Binding AppVersion, Mode=OneWay}" /><Run Text=" · Elapslight   |   本软件不向任何服务器回传数据；AI 请求只发往你填写的接口地址。" />
+                    </TextBlock>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

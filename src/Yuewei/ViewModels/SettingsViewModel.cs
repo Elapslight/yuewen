@@ -33,6 +33,10 @@ public sealed class SettingsViewModel : ObservableObject
 
     public AppState App => State;
 
+    /// <summary>Shown in the settings footer; taken from the assembly so it never goes stale.</summary>
+    public string AppVersion =>
+        "v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0");
+
     public string ConnStatus
     {
         get => _connStatus;

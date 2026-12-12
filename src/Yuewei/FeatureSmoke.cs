@@ -169,6 +169,112 @@ public static class FeatureSmoke
                     Check("重新打开后标注保留", false, "未找到编辑器");
                 }
 
+                // ---------- settings: API key plaintext / keyword entry ----------
+                vm.Navigate("settings");
+                await Settle(window, 900);
+                var settingsPage = FindVisual<SettingsPage>(window);
+                Check("设置页已加载", settingsPage != null);
+                if (settingsPage != null)
+                {
+                    var originalKey = vm.State.Settings.ApiKey;
+                    try
+                    {
+                        vm.State.Settings.ApiKey = "sk-smoke-0123456789abcdef";
+                        vm.Navigate("dashboard");
+                        await Settle(window, 300);
+                        vm.Navigate("settings");
+                        await Settle(window, 800);
+                        settingsPage = FindVisual<SettingsPage>(window);
+
+                        var pwd = FindVisual<PasswordBox>(settingsPage);
+                        Check("API Key 以掩码显示",
+                            pwd != null && pwd.Password == vm.State.Settings.ApiKey,
+                            pwd == null ? "未找到掩码框" : "长度 " + pwd.Password.Length);
+
+                        var eye = FindVisual<Button>(settingsPage, b => (b.Tag as string) == "api-key-eye");
+                        Check("存在 API Key 明文切换按钮", eye != null);
+                        if (eye != null && pwd != null)
+                        {
+                            eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            await Settle(window, 350);
+                            var plainKey = FindVisual<TextBox>(settingsPage, t => (t.Tag as string) == "api-key-plain");
+                            var contentHost = plainKey == null ? null : FindVisual<ScrollViewer>(plainKey);
+                            var hostHeight = contentHost?.ActualHeight ?? 0;
+                            Check("点眼睛后明文可见且内容正确",
+                                plainKey != null && plainKey.IsVisible && plainKey.Text == vm.State.Settings.ApiKey,
+                                plainKey == null
+                                    ? "未找到明文框"
+                                    : $"visible={plainKey.IsVisible} 字符={plainKey.Text.Length} 宽={plainKey.ActualWidth:0}");
+                            // v1.1.2: the box used to keep Padding="11,8" inside Height=34, leaving a
+                            // 16 px content host that clipped the whole line → "看不到明文".
+                            Check("API Key 明文字行有足够高度（未被裁切）", hostHeight >= 12,
+                                hostHeight.ToString("0.#") + " px 内容区");
+                            await Capture(window, Path.Combine(outDir, "feature-settings-key.png"));
+                            eye.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            await Settle(window, 250);
+                        }
+                    }
+                    finally
+                    {
+                        vm.State.Settings.ApiKey = originalKey;
+                    }
+
+                    var kwBox = FindVisual<TextBox>(settingsPage, t => (t.Tag as string) == "新关键词");
+                    var groupBox = FindVisual<TextBox>(settingsPage, t => (t.Tag as string) == "分组");
+                    var addBtn = FindVisual<Button>(settingsPage, b => (b.Tag as string) == "keyword-add");
+                    Check("关键词输入框可见", kwBox != null && kwBox.IsVisible);
+                    Check("关键词添加按钮可见", addBtn != null && addBtn.IsVisible);
+                    if (kwBox != null && groupBox != null && addBtn != null)
+                    {
+                        kwBox.Text = "冒烟测试关键词";
+                        groupBox.Text = "测试";
+                        kwBox.BringIntoView();
+                        await Settle(window, 450);
+                        var kwHost = FindVisual<ScrollViewer>(kwBox);
+                        Check("关键词输入文字行有足够高度（未被裁切）", (kwHost?.ActualHeight ?? 0) >= 14,
+                            (kwHost?.ActualHeight ?? 0).ToString("0.#") + " px 内容区");
+                        await Capture(window, Path.Combine(outDir, "feature-settings-keywords-input.png"));
+                        addBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await Settle(window, 700);
+                        Check("新增关键词写入数据", vm.State.Keywords.Any(k => k.Text == "冒烟测试关键词"));
+                        var chip = FindVisual<TextBlock>(settingsPage, tb => tb.Text == "冒烟测试关键词");
+                        Check("新增关键词显示在页面", chip != null,
+                            chip == null ? "列表里没有新词" : "已渲染");
+                        await Capture(window, Path.Combine(outDir, "feature-settings-keywords.png"));
+                        var victim = vm.State.Keywords.FirstOrDefault(k => k.Text == "冒烟测试关键词");
+                        if (victim != null) vm.Settings.RemoveKeyword(victim);
+                        vm.State.MarkDirty("keywords");
+                        kwBox.Text = "";
+                        groupBox.Text = "";
+                    }
+                }
+
+                // ---------- digest: must generate even when the AI answers nothing ----------
+                var savedKey = vm.State.Settings.ApiKey;
+                try
+                {
+                    vm.State.Settings.ApiKey = "";
+                    vm.Ai.Reset();
+                    // demo data may have been seeded on an earlier day, so digest that day
+                    var digestDay = vm.State.SnapshotArticles()
+                        .Select(a => a.FetchedAt.Date)
+                        .DefaultIfEmpty(DateTime.Today)
+                        .Max();
+                    var digest = await vm.Runner.GenerateDigestAsync(digestDay);
+                    Check("无 AI 时也能生成简报（本地汇总）",
+                        digest != null && digest.Markdown.Contains("每日简报") && digest.Model.Contains("本地汇总"),
+                        digest == null
+                            ? "null（" + vm.Runner.Progress.Message + "）"
+                            : digest.Model + " / " + digest.ArticleCount + " 条");
+                    Check("本地简报写入简报历史",
+                        digest != null && vm.State.Digests.Any(d => d.Id == digest.Id));
+                }
+                finally
+                {
+                    vm.State.Settings.ApiKey = savedKey;
+                    vm.Ai.Reset();
+                }
+
                 // ---------- tray ----------
                 Check("托盘图标已创建", window.TrayVisible);
 

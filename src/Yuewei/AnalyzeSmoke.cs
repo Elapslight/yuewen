@@ -77,6 +77,18 @@ public static class AnalyzeSmoke
             var firstFailed = vm.State.Articles.FirstOrDefault(a => a.AnalysisState == Models.AnalysisState.Failed);
             if (firstFailed != null) report.AppendLine("failure : " + firstFailed.Title + " → " + firstFailed.AnalysisError);
 
+            // v1.1.2: a reasoning-only model answer must not become the digest text; the runner
+            // retries once and then falls back to a local digest instead of failing.
+            var digestDay = vm.State.SnapshotArticles().Select(a => a.FetchedAt.Date)
+                .DefaultIfEmpty(DateTime.Today).Max();
+            vm.State.Settings.Model = "reasoning";
+            vm.Ai.Reset();
+            var digest = await vm.Runner.GenerateDigestAsync(digestDay);
+            report.AppendLine("digest  : " + (digest == null
+                ? "null（" + vm.Runner.Progress.Message + "）"
+                : digest.Model + " / " + digest.ArticleCount + " 条 / " + digest.Markdown.Length + " 字符"));
+            report.AppendLine("fallback: " + (digest != null && digest.Model.Contains("本地汇总") ? "已用本地汇总 ✓" : "未触发 ✗"));
+
             vm.Navigate("analysis");
             await Task.Delay(600);
             Capture(window, Path.Combine(outDir, "analysis-smoke.png"));
