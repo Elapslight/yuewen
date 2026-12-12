@@ -229,6 +229,14 @@
                                     <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsChecked="{Binding RequireKeyword}" IsEnabled="{Binding FilterEnabled}" />
                                 </Grid>
+                                <Grid Margin="0,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="自动分析新条目" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="抓取完成后自动把新条目送入 AI 分析；关闭后只抓取，由你手动分析，更省 token。" Style="{StaticResource FieldHint}" MaxWidth="340" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              IsChecked="{Binding AutoAnalyze}" />
+                                </Grid>
                             </StackPanel>
 
                             <StackPanel Grid.Column="1">
@@ -445,11 +453,19 @@
                                 </Grid>
                                 <Grid Margin="0,4,0,8">
                                     <StackPanel>
-                                        <TextBlock Text="启动后最小化到任务栏" Style="{StaticResource FieldLabel}" />
-                                        <TextBlock Text="开机自启时静默运行，需要时点击任务栏图标展开。" Style="{StaticResource FieldHint}" />
+                                        <TextBlock Text="启动后最小化到托盘" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="开机自启时静默运行，双击托盘图标展开。" Style="{StaticResource FieldHint}" />
                                     </StackPanel>
                                     <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" VerticalAlignment="Center"
                                               IsChecked="{Binding LaunchMinimized}" />
+                                </Grid>
+                                <Grid Margin="0,4,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="关闭窗口时最小化到托盘" Style="{StaticResource FieldLabel}" />
+                                        <TextBlock Text="点 × 时收回系统托盘并继续后台抓取；退出请右键托盘图标。关闭此项则 × 直接退出。" Style="{StaticResource FieldHint}" TextWrapping="Wrap" MaxWidth="420" />
+                                    </StackPanel>
+                                    <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              IsChecked="{Binding CloseToTray}" />
                                 </Grid>
                                 <Grid Margin="0,4,0,0">
                                     <StackPanel>

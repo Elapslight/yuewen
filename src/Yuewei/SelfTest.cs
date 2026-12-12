@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 using System.Text;
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Media;
 using Yuewei.Models;
 using Yuewei.Services;
 
@@ -42,6 +45,9 @@ public static class SelfTest
 
         Section("模块化布局");
         TestLayoutSettings();
+
+        Section("富文本标注");
+        TestRichText();
 
         Section("AI 接口协议");
         TestPromptAndParse();
@@ -391,6 +397,37 @@ public static class SelfTest
             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         Check("设置序列化保留布局偏好",
             back != null && Math.Abs(back.InboxSplit - 0.64) < 1e-9 && back.LastModule == "inbox" && back.FocusMode);
+
+        var defaults = new AppSettings();
+        Check("自动分析默认开启", defaults.AutoAnalyzeNew);
+        Check("关闭窗口默认收回到托盘", defaults.CloseToTray);
+    }
+
+    private static void TestRichText()
+    {
+        var doc = RichTextService.BuildDocument(null, "第一行正文\n第二行正文");
+        Check("纯文本构建富文本文档", RichTextService.GetText(doc).Contains("第二行正文"));
+
+        var range = new TextRange(doc.ContentStart, doc.ContentEnd);
+        range.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.Bold);
+        range.ApplyPropertyValue(TextElement.BackgroundProperty,
+            new SolidColorBrush(Color.FromRgb(0xFF, 0xE9, 0x6E)));
+        var xaml = RichTextService.ToXaml(doc);
+        Check("标注可序列化为 XAML", xaml.Length > 50 && xaml.Contains("Bold"), xaml.Length + " 字符");
+
+        var loaded = RichTextService.BuildDocument(xaml, "");
+        var loadedRange = new TextRange(loaded.ContentStart, loaded.ContentEnd);
+        Check("重新载入后加粗保留",
+            loadedRange.GetPropertyValue(TextElement.FontWeightProperty) is FontWeight w && w == FontWeights.Bold);
+        Check("重新载入后高亮保留",
+            loadedRange.GetPropertyValue(TextElement.BackgroundProperty) is SolidColorBrush bg &&
+            bg.Color == Color.FromRgb(0xFF, 0xE9, 0x6E),
+            (loadedRange.GetPropertyValue(TextElement.BackgroundProperty) as SolidColorBrush)?.Color.ToString() ?? "null");
+
+        var lost = RichTextService.BuildDocument("<不是合法的文档", "兜底正文");
+        Check("损坏的 XAML 回退到纯文本", RichTextService.GetText(lost).Contains("兜底正文"));
+        Check("空正文有占位提示",
+            RichTextService.GetText(RichTextService.BuildDocument(null, "")).Contains("没有抓取到正文"));
     }
 
     private static void TestSerialization()

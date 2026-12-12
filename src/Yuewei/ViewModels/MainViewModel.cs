@@ -252,12 +252,15 @@ public sealed class MainViewModel : ObservableObject
         // Never block the run with a dialog: if AI is missing, crawl now and tell the user
         // via a toast that analysis can be补做 later.
         var aiReady = Ai.ConfigurationProblem == null;
+        var autoAnalyze = aiReady && State.Settings.AutoAnalyzeNew;
         if (!aiReady)
             ShowToast("未配置 AI 接口：本轮只抓取，配置好可在「AI 分析」页补做", ToastKind.Warning, 5);
+        else if (!State.Settings.AutoAnalyzeNew)
+            ShowToast("已关闭自动分析：本轮只抓取，可在「AI 分析」页手动分析", ToastKind.Info, 4.5);
         else
             ShowToast("开始抓取并分析…", ToastKind.Info);
 
-        await Runner.RunAsync(crawl: true, analyze: aiReady, digest: false);
+        await Runner.RunAsync(crawl: true, analyze: autoAnalyze, digest: false);
 
         // one line, success or failure, disappears by itself
         if (Runner.Progress.Phase == RunPhase.Failed)
@@ -267,8 +270,9 @@ public sealed class MainViewModel : ObservableObject
         else
         {
             var msg = $"抓取完成：新增 {Runner.Progress.NewItems} 条";
-            if (aiReady) msg += $"，分析 {Runner.Progress.Analyzed} 条";
-            else if (Runner.Progress.NewItems > 0) msg += "（未分析，待配置 AI）";
+            if (autoAnalyze) msg += $"，分析 {Runner.Progress.Analyzed} 条";
+            else if (Runner.Progress.NewItems > 0 && !aiReady) msg += "（未分析，待配置 AI）";
+            else if (Runner.Progress.NewItems > 0) msg += "（自动分析已关闭，待手动分析）";
             ShowToast(msg, ToastKind.Success);
         }
 

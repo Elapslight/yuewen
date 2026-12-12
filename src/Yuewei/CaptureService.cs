@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -25,6 +26,20 @@ public static class CaptureService
 
             var vm = window.Vm;
             vm.ResetLayout();
+
+            // deterministic demo settings for documentation screenshots (dev data folder only)
+            var settings = vm.State.Settings;
+            settings.FilterEnabled = true;
+            settings.FilterPreScreenWithAI = true;
+            settings.AutoAnalyzeNew = true;
+            settings.CloseToTray = true;
+            settings.BaseUrl = "https://api.deepseek.com/v1";
+            settings.Model = "deepseek-chat";
+            settings.ApiKey = "sk-demo-0123456789abcdefghijklmn";
+            settings.DailyAiBudget = 60;
+            settings.AnalysisConcurrency = 2;
+            vm.State.MarkDirty("settings");
+
             var keys = new[] { "dashboard", "inbox", "analysis", "reports", "studio", "settings", "about" };
             foreach (var key in keys)
             {
@@ -62,6 +77,15 @@ public static class CaptureService
             await Task.Delay(450);
             vm.ResetLayout();
             await Task.Delay(450);
+
+            // ---- 富文本标注（Word 式高亮/字色/加粗） ----
+            ApplyDemoAnnotation(vm);
+            vm.Navigate("dashboard");
+            await Task.Delay(400);
+            vm.Navigate("inbox");
+            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
+            await Task.Delay(900);
+            Capture(window, Path.Combine(outDir, "annotate.png"));
 
             // dark variant of the dashboard
             Services.ThemeService.ApplyDark(true);
@@ -110,6 +134,25 @@ public static class CaptureService
         encoder.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(path);
         encoder.Save(fs);
+    }
+
+    /// <summary>Annotates the first demo article so the docs screenshot shows the Word-like tools.</summary>
+    private static void ApplyDemoAnnotation(MainViewModel vm)
+    {
+        if (vm.Inbox.Items.Count == 0) return;
+        var article = vm.Inbox.Items[0].Model;
+        var doc = Services.RichTextService.BuildDocument(null, article.Content);
+        var length = Services.RichTextService.GetText(doc).Length;
+        if (length > 18)
+        {
+            var end = doc.ContentStart.GetPositionAtOffset(Math.Min(30, length)) ?? doc.ContentEnd;
+            var range = new TextRange(doc.ContentStart, end);
+            range.ApplyPropertyValue(TextElement.BackgroundProperty,
+                new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFE96E")));
+            range.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.Bold);
+        }
+        article.AnnotationXaml = Services.RichTextService.ToXaml(doc);
+        vm.State.MarkDirty("articles");
     }
 
     /// <summary>Writes demo content into the data folder so captures show a populated UI.</summary>

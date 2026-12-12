@@ -57,6 +57,7 @@ public sealed class ArticleView : ObservableObject
     public bool IsRead => Model.IsRead;
     public bool IsManual => Model.Manual;
     public string Note => Model.Note;
+    public bool HasNote => !string.IsNullOrWhiteSpace(Model.Note);
 
     public string DateText => Model.PublishedAt is { } p
         ? p.ToString("MM-dd")

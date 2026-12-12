@@ -119,6 +119,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
@@ -152,7 +153,8 @@
                             </StackPanel>
                         </Grid>
 
-                        <ScrollViewer Grid.Row="1" Style="{StaticResource CleanScroll}" Padding="18,0,18,0">
+                        <!-- meta / AI summary / key points / tags / excerpt -->
+                        <ScrollViewer Grid.Row="1" Style="{StaticResource CleanScroll}" Padding="18,0,18,0" MaxHeight="250">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                     <Border Background="{DynamicResource B.SurfaceAlt}" CornerRadius="5" Padding="7,2"
@@ -205,19 +207,97 @@
                                            Foreground="{DynamicResource B.AccentSoftText}" Margin="0,0,0,10"
                                            Visibility="{Binding Selected.HasTags, Converter={StaticResource BoolToVis}}" />
 
-                                <Border Height="1" Background="{DynamicResource B.Border}" Margin="0,4,0,10" />
-                                <TextBlock Text="正文（抓取原文）" Style="{StaticResource T.Overline}" Margin="0,0,0,6" />
-                                <TextBlock Text="{Binding Selected.Model.Content}" Style="{StaticResource T.Body}"
-                                           FontSize="12.5" Foreground="{DynamicResource B.TextSecondary}" />
+                                <TextBlock Text="摘录 / 笔记" Style="{StaticResource T.Overline}" Margin="0,4,0,6"
+                                           Visibility="{Binding Selected.HasNote, Converter={StaticResource BoolToVis}}" />
+                                <Border Background="{DynamicResource B.BgSoft}" CornerRadius="8" Padding="10,8" Margin="0,0,0,10"
+                                        Visibility="{Binding Selected.HasNote, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding Selected.Note}" Style="{StaticResource T.Secondary}"
+                                               FontSize="12.5" TextWrapping="Wrap" />
+                                </Border>
 
                                 <TextBlock Text="{Binding Selected.ErrorText}" Style="{StaticResource T.Caption}"
-                                           Foreground="{DynamicResource B.Warning}" Margin="0,10,0,0" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Selected.Model.Note}" Style="{StaticResource T.Caption}"
-                                           Margin="0,10,0,0" TextWrapping="Wrap" />
+                                           Foreground="{DynamicResource B.Warning}" Margin="0,4,0,6" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
 
-                        <Border Grid.Row="2" Padding="12,10" Background="{DynamicResource B.SurfaceAlt}" CornerRadius="0,0,12,12">
+                        <!-- Word-like annotation area: select text, then extract / highlight / colour / bold -->
+                        <Grid Grid.Row="2" Margin="18,0,18,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,2,0,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="正文" Style="{StaticResource T.Overline}" VerticalAlignment="Center" />
+                                    <TextBlock Text="· 选中文字后可提取、高亮、换色、加粗" Style="{StaticResource T.Caption}"
+                                               Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="标注只保存在本机" Style="{StaticResource T.Caption}"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Border Grid.Row="1" Background="{DynamicResource B.BgSoft}" CornerRadius="8" Padding="6,4" Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource BtnGhost}" Content="提取" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnExtractSelection" ToolTip="把选中文字加入本条摘录，并复制到剪贴板" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="复制" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnCopySelection" ToolTip="复制选中文字" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="高亮" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnOpenFormatMenu" ToolTip="高亮选中文字（可选颜色）">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="黄色" Tag="#FFE96E" Click="OnApplyHighlight" />
+                                                <MenuItem Header="绿色" Tag="#A8E6A1" Click="OnApplyHighlight" />
+                                                <MenuItem Header="蓝色" Tag="#9CD3FF" Click="OnApplyHighlight" />
+                                                <MenuItem Header="粉色" Tag="#FFB3C7" Click="OnApplyHighlight" />
+                                                <Separator />
+                                                <MenuItem Header="清除高亮" Tag="" Click="OnApplyHighlight" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button Style="{StaticResource BtnGhost}" Content="字色" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnOpenFormatMenu" ToolTip="改变选中文字的颜色">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="红色" Tag="#D93A3A" Click="OnApplyTextColor" />
+                                                <MenuItem Header="蓝色" Tag="#2F6FEB" Click="OnApplyTextColor" />
+                                                <MenuItem Header="绿色" Tag="#12A150" Click="OnApplyTextColor" />
+                                                <MenuItem Header="橙色" Tag="#C77700" Click="OnApplyTextColor" />
+                                                <Separator />
+                                                <MenuItem Header="恢复默认颜色" Tag="" Click="OnApplyTextColor" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button Style="{StaticResource BtnGhost}" Content="B" FontWeight="Bold" Height="26" Width="28"
+                                            FontSize="12" Click="OnToggleBold" ToolTip="加粗选中文字（Ctrl+B）" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="清除格式" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnClearFormatting" ToolTip="清除选中文字的格式" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="还原原文" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnResetAnnotations" ToolTip="清除本条全部标注，恢复抓取到的原始正文" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="2" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}"
+                                    BorderThickness="1" CornerRadius="10">
+                                <RichTextBox Background="Transparent" BorderThickness="0" Padding="10,8"
+                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                             IsReadOnly="False" AcceptsTab="False" SpellCheck.IsEnabled="False"
+                                             TextChanged="OnRichTextChanged" PreviewKeyDown="OnRichTextKeyDown"
+                                             SelectionBrush="{DynamicResource B.Accent}"
+                                             Foreground="{DynamicResource B.TextSecondary}">
+                                    <RichTextBox.Document>
+                                        <FlowDocument PagePadding="0" FontFamily="{StaticResource F.Ui}" FontSize="13.5"
+                                                      LineHeight="24" Foreground="{DynamicResource B.TextSecondary}" />
+                                    </RichTextBox.Document>
+                                </RichTextBox>
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Row="3" Padding="12,10" Background="{DynamicResource B.SurfaceAlt}" CornerRadius="0,0,12,12">
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource BtnPrimary}" Content="AI 分析" Click="OnAnalyzeOne" Height="32" />
                                 <Button Style="{StaticResource BtnGhost}" Content="复制链接" Click="OnCopyUrl" Height="32" Margin="6,0,0,0" />

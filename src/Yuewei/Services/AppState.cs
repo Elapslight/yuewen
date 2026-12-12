@@ -323,7 +323,8 @@ public sealed class AppState : ObservableObject
         RunOnStartup = Settings.RunOnStartup,
         LaunchMinimized = Settings.LaunchMinimized,
         RetentionDays = Settings.RetentionDays,
-        ToastOnNew = Settings.ToastOnNew
+        ToastOnNew = Settings.ToastOnNew,
+        CloseToTray = Settings.CloseToTray
     };
 
     /// <summary>Import merges by URL so re-importing a backup never duplicates data.</summary>

@@ -73,7 +73,7 @@ public partial class App : Application
         // normal instance is open.
         var allowMulti = args.Contains("--allow-multi") || args.Contains("--capture") ||
                          args.Contains("--analyze-smoke") || args.Contains("--layout-smoke") ||
-                         args.Contains("--thread-smoke");
+                         args.Contains("--thread-smoke") || args.Contains("--feature-smoke");
         if (!allowMulti && !SingleInstance.Acquire())
         {
             SingleInstance.ActivateExisting();
@@ -86,7 +86,8 @@ public partial class App : Application
         ThemeService.Apply(AppState.Instance.Settings.Theme);
 
         if (args.Contains("--capture") || args.Contains("--analyze-smoke") ||
-            args.Contains("--layout-smoke") || args.Contains("--thread-smoke"))
+            args.Contains("--layout-smoke") || args.Contains("--thread-smoke") ||
+            args.Contains("--feature-smoke"))
             CaptureService.SeedDemoData();
 
         _window = new MainWindow();
@@ -95,7 +96,8 @@ public partial class App : Application
         // Restore the modular layout before the window is shown (no flicker):
         // last module + focus mode. Dev modes start from a known state instead.
         var devLayout = args.Contains("--capture") || args.Contains("--analyze-smoke") ||
-                        args.Contains("--layout-smoke") || args.Contains("--thread-smoke");
+                        args.Contains("--layout-smoke") || args.Contains("--thread-smoke") ||
+                        args.Contains("--feature-smoke");
         if (devLayout) _window.Vm.ResetLayout();
         else _window.Vm.RestoreLayout();
 
@@ -116,6 +118,10 @@ public partial class App : Application
         else if (args.Contains("--thread-smoke"))
         {
             Dispatcher.BeginInvoke(new Action(async () => await ThreadSmoke.RunAsync(_window!)));
+        }
+        else if (args.Contains("--feature-smoke"))
+        {
+            Dispatcher.BeginInvoke(new Action(async () => await FeatureSmoke.RunAsync(_window!)));
         }
     }
 
@@ -193,8 +199,17 @@ public partial class App : Application
         try { Log.Error("异常：" + ex.Message); } catch { }
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        // Windows shutdown / log-off: let the tray window really close so the app can save
+        // and exit, instead of being kept alive by the close-to-tray behaviour.
+        try { if (_window is MainWindow mw) mw.AllowExit(); } catch { }
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        try { (_window as MainWindow)?.DisposeTray(); } catch { }
         try { AppState.Instance.SaveAllNow(); } catch { }
         SingleInstance.Release();
         base.OnExit(e);
@@ -222,6 +237,19 @@ public static class SingleInstance
 
     public static void ActivateExisting()
     {
+        // The first instance may be hidden in the tray, where Process.MainWindowHandle is 0.
+        // Find the window by its (fixed) title and post the private "show yourself" message.
+        try
+        {
+            var hwnd = FindWindow(null, MainWindowTitle);
+            if (hwnd != IntPtr.Zero)
+            {
+                PostMessage(hwnd, Views.MainWindow.ActivateMessage, IntPtr.Zero, IntPtr.Zero);
+                return;
+            }
+        }
+        catch { }
+
         var other = System.Diagnostics.Process.GetProcessesByName(
             System.Diagnostics.Process.GetCurrentProcess().ProcessName);
         foreach (var p in other)
@@ -239,6 +267,14 @@ public static class SingleInstance
             catch { }
         }
     }
+
+    private const string MainWindowTitle = "阅微 · 信息聚合工作台";
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? lpClassName, string lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);

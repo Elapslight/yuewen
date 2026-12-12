@@ -48,7 +48,7 @@ public sealed class SchedulerService : IDisposable
         _lastRunDate = today;
         OnNote?.Invoke($"定时任务开始（每日 {hh:00}:{mm:00}）");
         Log.Info($"定时任务触发：每日 {_state.Settings.DailyTime}");
-        await _run.RunAsync(crawl: true, analyze: true, digest: false).ConfigureAwait(true);
+        await _run.RunAsync(crawl: true, analyze: _state.Settings.AutoAnalyzeNew, digest: false).ConfigureAwait(true);
     }
 
     /// <summary>Launch catch-up: if today's slot already passed and we have not run,
@@ -73,7 +73,7 @@ public sealed class SchedulerService : IDisposable
         OnNote?.Invoke("检测到今日定时任务尚未执行，正在补跑…");
         Log.Info("启动补跑：今日定时任务尚未执行");
         await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(true);
-        await _run.RunAsync(crawl: true, analyze: true, digest: false).ConfigureAwait(true);
+        await _run.RunAsync(crawl: true, analyze: _state.Settings.AutoAnalyzeNew, digest: false).ConfigureAwait(true);
     }
 
     /// <summary>Single source of truth for "was today's collection already attempted?".

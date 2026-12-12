@@ -2,15 +2,26 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Yuewei.Services;
 using Yuewei.ViewModels;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
 
 namespace Yuewei.Views;
 
 public partial class MainWindow : Window
 {
+    /// <summary>WM_APP + 1: a second instance asks the running one to show its window.</summary>
+    public const int ActivateMessage = 0x8001;
+
+    private Forms.NotifyIcon? _tray;
+    private Drawing.Icon? _trayIcon;
+    private bool _exiting;
+    private bool _trayHintShown;
+
     public MainViewModel Vm { get; }
 
     public MainWindow()
@@ -26,6 +37,23 @@ public partial class MainWindow : Window
         };
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(handle)?.AddHook(WndProc);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == ActivateMessage)
+        {
+            ShowFromTray();
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         try
@@ -33,21 +61,38 @@ public partial class MainWindow : Window
             ThemeService.Apply(Vm.State.Settings.Theme);
             var args = Environment.GetCommandLineArgs();
             var minimized = args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+            var devMode = args.Any(a =>
+                a.Equals("--capture", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--analyze-smoke", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--layout-smoke", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--thread-smoke", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--feature-smoke", StringComparison.OrdinalIgnoreCase));
 
             // The layout itself (last module, focus mode, split ratios) was restored in
             // App.OnStartup before the window was shown; here we only make the chrome match.
             ApplyFocusMode(Vm.IsFocusMode, animate: false);
 
+            SetupTray();
+            // Dev windows are driven by smoke code, not by the tray — except --feature-smoke,
+            // which explicitly exercises the close-to-tray behaviour.
+            _exiting = args.Any(a =>
+                a.Equals("--capture", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--analyze-smoke", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--layout-smoke", StringComparison.OrdinalIgnoreCase) ||
+                a.Equals("--thread-smoke", StringComparison.OrdinalIgnoreCase));
+
             Vm.Scheduler.Start();
-            if (!args.Any(a => a.Equals("--capture", StringComparison.OrdinalIgnoreCase)) &&
-                !args.Any(a => a.Equals("--analyze-smoke", StringComparison.OrdinalIgnoreCase)) &&
-                !args.Any(a => a.Equals("--layout-smoke", StringComparison.OrdinalIgnoreCase)) &&
-                !args.Any(a => a.Equals("--thread-smoke", StringComparison.OrdinalIgnoreCase)))
+            if (!devMode)
             {
-                Vm.Queue.EnqueueAllPending();
+                if (Vm.State.Settings.AutoAnalyzeNew) Vm.Queue.EnqueueAllPending();
                 await Vm.Scheduler.CatchUpOnStartupAsync();
             }
-            if (minimized) WindowState = WindowState.Minimized;
+
+            if (minimized)
+            {
+                if (Vm.State.Settings.CloseToTray) HideToTray(notify: false);
+                else WindowState = WindowState.Minimized;
+            }
         }
         catch (Exception ex)
         {
@@ -57,8 +102,19 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // Closing the window is "hide to tray" by default — the scheduler and crawler keep
+        // running. The only real exits are the tray menu's 退出 item, or the user turning
+        // the setting off in 设置 › 定时抓取与启动.
+        if (!_exiting && Vm.State.Settings.CloseToTray)
+        {
+            e.Cancel = true;
+            HideToTray(notify: true);
+            return;
+        }
+
         try
         {
+            DisposeTray();
             Vm.State.MarkDirty("settings");
             Vm.State.SaveAllNow();
             Vm.Queue.Dispose();
@@ -66,6 +122,98 @@ public partial class MainWindow : Window
         }
         catch { }
     }
+
+    // ---------------- system tray ----------------
+
+    private void SetupTray()
+    {
+        if (_tray != null) return;
+        try
+        {
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+            _trayIcon = resource != null ? new Drawing.Icon(resource.Stream) : Drawing.SystemIcons.Application;
+
+            var menu = new Forms.ContextMenuStrip();
+            menu.Items.Add("打开主界面", null, (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray)));
+            menu.Items.Add("立即抓取", null, (_, _) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ShowFromTray();
+                if (Vm.RunAllCommand.CanExecute(null)) Vm.RunAllCommand.Execute(null);
+            })));
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("退出阅微", null, (_, _) => Dispatcher.BeginInvoke(new Action(ExitApplication)));
+
+            _tray = new Forms.NotifyIcon
+            {
+                Icon = _trayIcon,
+                Text = "阅微 · 信息聚合工作台",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+            _tray.DoubleClick += (_, _) => Dispatcher.BeginInvoke(new Action(ShowFromTray));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("托盘图标初始化失败：" + ex.Message);
+        }
+    }
+
+    /// <summary>Hide the window but keep the app (and any running crawl) alive in the tray.</summary>
+    private void HideToTray(bool notify)
+    {
+        ShowInTaskbar = false;
+        Hide();
+        if (!notify || _tray == null || _trayHintShown) return;
+        try
+        {
+            _tray.ShowBalloonTip(2500, "阅微仍在后台运行",
+                "双击托盘图标恢复窗口；右键图标可立即抓取或退出。", Forms.ToolTipIcon.Info);
+            _trayHintShown = true;
+        }
+        catch { }
+    }
+
+    /// <summary>Restore from the tray (double-click, tray menu, or a second instance launch).</summary>
+    public void ShowFromTray()
+    {
+        if (!IsVisible) Show();
+        ShowInTaskbar = true;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    /// <summary>Real exit path (tray menu / setting off).</summary>
+    public void ExitApplication()
+    {
+        _exiting = true;
+        DisposeTray();
+        Close();
+    }
+
+    public void DisposeTray()
+    {
+        try
+        {
+            if (_tray != null)
+            {
+                _tray.Visible = false;
+                _tray.Dispose();
+                _tray = null;
+            }
+            _trayIcon?.Dispose();
+            _trayIcon = null;
+        }
+        catch { }
+    }
+
+    /// <summary>Tray icon currently shown — used by the --feature-smoke test.</summary>
+    public bool TrayVisible => _tray is { Visible: true };
+
+    /// <summary>Let the next Close() really exit (smoke test teardown).</summary>
+    public void AllowExit() => _exiting = true;
 
     // ---------------- modular shell: focus mode ----------------
 

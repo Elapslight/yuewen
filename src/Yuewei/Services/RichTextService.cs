@@ -1,0 +1,77 @@
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Documents;
+using System.Windows.Media;
+
+namespace Yuewei.Services;
+
+/// <summary>
+/// Flow-document helpers for the Word-like annotation layer on a crawled article.
+///
+/// The original crawled text stays untouched in <see cref="Models.Article.Content"/>;
+/// only the user's own formatting (highlight / colour / bold / edits) is serialised to
+/// FlowDocument XAML and stored in <see cref="Models.Article.AnnotationXaml"/>.
+/// Kept free of UI controls so the round-trip can be verified headlessly by self-test.
+/// </summary>
+public static class RichTextService
+{
+    private static readonly FontFamily UiFont =
+        new("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
+
+    public static FlowDocument BuildDocument(string? xaml, string? plainText)
+    {
+        var doc = new FlowDocument
+        {
+            PagePadding = new Thickness(0),
+            FontFamily = UiFont,
+            FontSize = 13.5,
+            LineHeight = 24
+        };
+        if (!string.IsNullOrWhiteSpace(xaml) && TryLoad(doc, xaml)) return doc;
+        FillPlain(doc, plainText);
+        return doc;
+    }
+
+    public static void FillPlain(FlowDocument doc, string? plainText)
+    {
+        doc.Blocks.Clear();
+        var text = (plainText ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
+        if (string.IsNullOrWhiteSpace(text))
+            text = "（这条信息没有抓取到正文，可在正文区域直接粘贴补充。）";
+        foreach (var line in text.Split('\n'))
+        {
+            var paragraph = new Paragraph(new Run(line)) { Margin = new Thickness(0, 0, 0, 8) };
+            doc.Blocks.Add(paragraph);
+        }
+    }
+
+    public static string ToXaml(FlowDocument doc)
+    {
+        var range = new TextRange(doc.ContentStart, doc.ContentEnd);
+        using var stream = new MemoryStream();
+        range.Save(stream, DataFormats.Xaml);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private static bool TryLoad(FlowDocument doc, string xaml)
+    {
+        try
+        {
+            var range = new TextRange(doc.ContentStart, doc.ContentEnd);
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(xaml));
+            range.Load(stream, DataFormats.Xaml);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool HasAnnotation(string? xaml) => !string.IsNullOrWhiteSpace(xaml);
+
+    /// <summary>Plain text of a document (used by “提取选中” and for tests).</summary>
+    public static string GetText(FlowDocument doc) =>
+        new TextRange(doc.ContentStart, doc.ContentEnd).Text;
+}

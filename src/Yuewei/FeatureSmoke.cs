@@ -1,0 +1,253 @@
+using System.Reflection;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Yuewei.Services;
+using Yuewei.ViewModels;
+using Yuewei.Views;
+
+namespace Yuewei;
+
+/// <summary>
+/// Regression smoke for the v1.1 feature set:
+///   · Word-like annotation layer — bold / highlight / text colour are applied to the
+///     selection, serialised to Article.AnnotationXaml, and restored after page reload
+///   · 提取 writes the selection into the article's 摘录 (Note)
+///   · system tray — closing the window hides it (process alive, tray icon present),
+///     a second instance activates the hidden window, 显示恢复窗口
+///
+/// Usage: Yuewei.exe --feature-smoke [--allow-multi]
+/// 输出：captures/feature-report.txt + feature-*.png
+/// </summary>
+public static class FeatureSmoke
+{
+    private static readonly StringBuilder Report = new();
+    private static int _failed;
+
+    public static async Task RunAsync(MainWindow window)
+    {
+        var outDir = Path.Combine(AppContext.BaseDirectory, "captures");
+        Directory.CreateDirectory(outDir);
+        var vm = window.Vm;
+        var crashPath = Path.Combine(vm.State.Store.Root, "crash.log");
+        var crashBefore = File.Exists(crashPath) ? new FileInfo(crashPath).Length : 0;
+        var accent = (Color)ColorConverter.ConvertFromString("#FFE96E");
+        var testArticleId = "";
+
+        Report.AppendLine("阅微 功能自检 · Elapslight");
+        Report.AppendLine("=========================");
+
+        try
+        {
+            vm.ResetLayout();
+            vm.State.Settings.CloseToTray = true;
+            await Settle(window, 500);
+
+            // ---------- Word-like annotation ----------
+            vm.Navigate("inbox");
+            if (vm.Inbox.Items.Count == 0) vm.Inbox.Refresh();
+            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
+            await Settle(window, 900);
+
+            // Start from a clean annotation state: earlier smoke runs may already have left
+            // bold/highlight/note on the demo article (toggling bold twice would otherwise
+            // legitimately produce Normal and fail the assertion).
+            if (vm.Inbox.Selected != null)
+            {
+                var first = vm.Inbox.Selected.Model;
+                testArticleId = first.Id;
+                if (first.AnnotationXaml.Length > 0 || first.Note.Length > 0)
+                {
+                    first.AnnotationXaml = "";
+                    first.Note = "";
+                    vm.State.MarkDirty("articles");
+                    vm.Inbox.Selected = null;
+                    await Settle(window, 300);
+                    vm.Inbox.Selected = vm.Inbox.Items.FirstOrDefault(x => x.Model.Id == first.Id);
+                    await Settle(window, 900);
+                }
+            }
+
+            var page = FindVisual<InboxPage>(window);
+            Check("信息流页面已加载", page != null);
+            var editor = page == null ? null : FindVisual<RichTextBox>(page);
+            Check("正文使用富文本编辑器（可标注）", editor != null);
+
+            if (page != null && editor != null && vm.Inbox.Selected != null)
+            {
+                var article = vm.Inbox.Selected.Model;
+                var document = editor.Document;
+                var plain = RichTextService.GetText(document).Trim();
+                Check("编辑器载入抓取正文", plain.Length > 10, "长度 " + plain.Length);
+
+                // select the whole body and apply bold + highlight + colour through the real handlers
+                editor.Selection.Select(document.ContentStart, document.ContentEnd);
+                Invoke(page, "OnToggleBold", page, new RoutedEventArgs());
+                Invoke(page, "OnApplyHighlight", new MenuItem { Tag = "#FFE96E" }, new RoutedEventArgs());
+                Invoke(page, "OnApplyTextColor", new MenuItem { Tag = "#D93A3A" }, new RoutedEventArgs());
+                await Settle(window, 300);
+
+                var weight = editor.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                Check("加粗生效", weight is FontWeight w && w == FontWeights.Bold, weight?.ToString() ?? "null");
+                var background = editor.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                Check("高亮生效", background is SolidColorBrush bg && bg.Color == accent,
+                    (background as SolidColorBrush)?.Color.ToString() ?? "null");
+                var foreground = editor.Selection.GetPropertyValue(TextElement.ForegroundProperty);
+                Check("字色生效", foreground is SolidColorBrush fg &&
+                    fg.Color == (Color)ColorConverter.ConvertFromString("#D93A3A"),
+                    (foreground as SolidColorBrush)?.Color.ToString() ?? "null");
+
+                await Settle(window, 1100); // the editor debounces annotation saves by 700 ms
+                Check("标注自动保存到数据模型", article.AnnotationXaml.Length > 100,
+                    article.AnnotationXaml.Length + " 字符（防抖写入）");
+
+                // 提取选中 → 摘录
+                editor.Selection.Select(document.ContentStart, document.ContentEnd);
+                Invoke(page, "OnExtractSelection", page, new RoutedEventArgs());
+                await Settle(window, 300);
+                Check("提取写入摘录", !string.IsNullOrWhiteSpace(article.Note) && article.Note.Length > 10,
+                    "摘录 " + article.Note.Length + " 字");
+                Check("提取后摘录区域可见", vm.Inbox.Selected.HasNote);
+
+                await Capture(window, Path.Combine(outDir, "feature-annotate.png"));
+
+                // reload the page: annotations must come back from AnnotationXaml
+                vm.Navigate("dashboard");
+                await Settle(window, 500);
+                vm.Navigate("inbox");
+                await Settle(window, 500);
+                vm.Inbox.Selected = vm.Inbox.Items.FirstOrDefault(x => x.Model.Id == article.Id);
+                await Settle(window, 900);
+
+                var page2 = FindVisual<InboxPage>(window);
+                var editor2 = page2 == null ? null : FindVisual<RichTextBox>(page2);
+                if (editor2 != null)
+                {
+                    var document2 = editor2.Document;
+                    editor2.Selection.Select(document2.ContentStart, document2.ContentEnd);
+                    var weight2 = editor2.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                    var bg2 = editor2.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                    Check("重新打开后加粗保留", weight2 is FontWeight w2 && w2 == FontWeights.Bold, weight2?.ToString() ?? "null");
+                    Check("重新打开后高亮保留", bg2 is SolidColorBrush b2 && b2.Color == accent,
+                        (bg2 as SolidColorBrush)?.Color.ToString() ?? "null");
+                }
+                else
+                {
+                    Check("重新打开后标注保留", false, "未找到编辑器");
+                }
+
+                // ---------- tray ----------
+                Check("托盘图标已创建", window.TrayVisible);
+
+                window.Close();
+                await Settle(window, 800);
+                Check("关闭窗口后收回到托盘", !window.IsVisible && window.TrayVisible,
+                    "visible=" + window.IsVisible + " tray=" + window.TrayVisible);
+
+                // a second launch would call this; posting to our own window must restore it
+                SingleInstance.ActivateExisting();
+                await Settle(window, 900);
+                Check("再次启动实例能唤回窗口", window.IsVisible);
+
+                window.Close();
+                await Settle(window, 600);
+                Check("恢复后再次关闭仍进托盘", !window.IsVisible && window.TrayVisible);
+
+                window.ShowFromTray();
+                await Settle(window, 500);
+                Check("托盘可恢复窗口", window.IsVisible);
+                await Capture(window, Path.Combine(outDir, "feature-tray.png"));
+            }
+        }
+        catch (Exception ex)
+        {
+            _failed++;
+            Report.AppendLine("EXCEPTION: " + ex);
+        }
+        finally
+        {
+            // remove test annotations so repeated runs start clean
+            if (testArticleId.Length > 0)
+            {
+                try
+                {
+                    var victim = vm.State.SnapshotArticles().FirstOrDefault(a => a.Id == testArticleId);
+                    if (victim != null)
+                    {
+                        victim.AnnotationXaml = "";
+                        victim.Note = "";
+                        vm.State.MarkDirty("articles");
+                        vm.State.SaveAllNow();
+                    }
+                }
+                catch { }
+            }
+
+            var crashed = File.Exists(crashPath) && new FileInfo(crashPath).Length > crashBefore;
+            if (crashed) _failed++;
+            Report.AppendLine();
+            Report.AppendLine("crash.log: " + (crashed ? "存在新增内容" : "无新增 ✓"));
+            Report.AppendLine("结论     : " + (_failed == 0 ? "全部通过 ✓" : "存在失败项 ✗"));
+            try { File.WriteAllText(Path.Combine(outDir, "feature-report.txt"), Report.ToString(), Encoding.UTF8); } catch { }
+            window.DisposeTray();
+            window.AllowExit();
+            Application.Current.Shutdown(_failed == 0 ? 0 : 2);
+        }
+    }
+
+    private static void Check(string name, bool ok, string detail = "")
+    {
+        if (!ok) _failed++;
+        Report.AppendLine((ok ? "  ✓ " : "  ✗ ") + name + (string.IsNullOrWhiteSpace(detail) ? "" : "  [" + detail + "]"));
+    }
+
+    private static void Invoke(object target, string method, params object[] args)
+    {
+        var info = target.GetType().GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance);
+        info?.Invoke(target, args);
+    }
+
+    private static T? FindVisual<T>(DependencyObject root, int depth = 0) where T : DependencyObject
+    {
+        if (depth > 80) return null;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            var found = FindVisual<T>(child, depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static async Task Settle(Window window, int millis)
+    {
+        await Task.Delay(millis);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await Task.Delay(70);
+    }
+
+    private static Task Capture(Window window, string path)
+    {
+        try
+        {
+            var root = (Visual)window.Content;
+            var w = (int)Math.Max(1, window.ActualWidth);
+            var h = (int)Math.Max(1, window.ActualHeight);
+            var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(root);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bmp));
+            using var fs = File.Create(path);
+            encoder.Save(fs);
+        }
+        catch { }
+        return Task.CompletedTask;
+    }
+}

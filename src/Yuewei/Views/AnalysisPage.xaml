@@ -70,6 +70,15 @@
                                TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" MaxWidth="560" />
                 </StackPanel>
 
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AutoAnalyze}" VerticalAlignment="Center" />
+                    <TextBlock Text="自动分析新条目" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource B.Text}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    <TextBlock Text="关闭后抓取只入库、不自动消耗 token；需要时在本页手动分析即可。"
+                               FontSize="10.5" Foreground="{DynamicResource B.TextMuted}"
+                               TextWrapping="Wrap" Margin="14,0,0,0" VerticalAlignment="Center" MaxWidth="560" />
+                </StackPanel>
+
                 <Grid Margin="0,10,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

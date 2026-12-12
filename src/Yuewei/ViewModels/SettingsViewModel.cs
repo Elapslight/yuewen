@@ -253,7 +253,14 @@ public sealed class SettingsViewModel : ObservableObject
     public bool AutoAnalyze
     {
         get => S.AutoAnalyzeNew;
-        set { S.AutoAnalyzeNew = value; OnPropertyChanged(); }
+        set
+        {
+            if (S.AutoAnalyzeNew == value) return;
+            S.AutoAnalyzeNew = value;
+            _root.State.MarkDirty("settings");
+            OnPropertyChanged();
+            _root.ShowToast(value ? "已开启自动分析新条目" : "已关闭自动分析：新条目只入库，等你手动分析", ToastKind.Info);
+        }
     }
 
     public int ContentMaxChars
@@ -406,6 +413,18 @@ public sealed class SettingsViewModel : ObservableObject
     {
         get => S.ToastOnNew;
         set { S.ToastOnNew = value; OnPropertyChanged(); }
+    }
+
+    public bool CloseToTray
+    {
+        get => S.CloseToTray;
+        set
+        {
+            if (S.CloseToTray == value) return;
+            S.CloseToTray = value;
+            _root.State.MarkDirty("settings");
+            OnPropertyChanged();
+        }
     }
 
     public int RetentionDays

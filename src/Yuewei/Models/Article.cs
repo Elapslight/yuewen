@@ -64,6 +64,11 @@ public sealed class Article : ObservableObject
     public string Content { get; set; } = "";
     public string Author { get; set; } = "";
 
+    /// <summary>Rich-text overlay for the body (highlight / colour / bold), stored as
+    /// FlowDocument XAML. Empty means "show the plain Content"; the original crawl text
+    /// in Content is never overwritten, so AI analysis and re-rendering stay reproducible.</summary>
+    public string AnnotationXaml { get; set; } = "";
+
     public AnalysisState AnalysisState { get; set; }
     public string Summary { get; set; } = "";
     public List<string> KeyPoints { get; set; } = new();

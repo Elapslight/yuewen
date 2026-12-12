@@ -82,6 +82,9 @@ public sealed class AppSettings : ObservableObject
     public string DataFolder { get; set; } = "data";
     public int RetentionDays { get; set; } = 0; // 0 = keep everything
     public bool ToastOnNew { get; set; } = true;
+    /// <summary>Closing the main window hides it to the system tray instead of quitting;
+    /// the tray menu has an explicit 退出 item.</summary>
+    public bool CloseToTray { get; set; } = true;
 
     // ---- Layout (modular shell) ----
     // These use Set(...) so a TwoWay split binding notifies the shell, which marks

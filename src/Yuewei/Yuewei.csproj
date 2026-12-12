@@ -4,12 +4,13 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AssemblyName>Yuewei</AssemblyName>
     <RootNamespace>Yuewei</RootNamespace>
-    <Version>1.0.7</Version>
+    <Version>1.1.0</Version>
     <Product>阅微 · 信息聚合工作台</Product>
     <Company>Elapslight</Company>
     <Authors>Elapslight</Authors>
@@ -28,6 +29,14 @@
   <ItemGroup>
     <None Remove="Assets\**" />
     <Resource Include="Assets\**" />
+  </ItemGroup>
+
+  <!-- UseWindowsForms adds implicit global usings for System.Drawing / System.Windows.Forms,
+       which collide with the WPF types used everywhere in this project. The tray icon is the
+       only WinForms use, and it references them through explicit aliases. -->
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
   </ItemGroup>
 
 </Project>

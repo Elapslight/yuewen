@@ -64,7 +64,14 @@ public sealed class AnalysisViewModel : ObservableObject
     public bool AutoAnalyze
     {
         get => State.Settings.AutoAnalyzeNew;
-        set { State.Settings.AutoAnalyzeNew = value; OnPropertyChanged(); }
+        set
+        {
+            if (State.Settings.AutoAnalyzeNew == value) return;
+            State.Settings.AutoAnalyzeNew = value;
+            State.MarkDirty("settings");
+            OnPropertyChanged();
+            _root.ShowToast(value ? "已开启自动分析新条目" : "已关闭自动分析：新条目只入库，等你手动分析", ToastKind.Info);
+        }
     }
 
     public int DepthIndex

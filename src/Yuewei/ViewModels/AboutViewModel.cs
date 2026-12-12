@@ -10,7 +10,7 @@ public sealed class AboutViewModel : ObservableObject
 
     public AppState App => _root.State;
     public string Author => "Elapslight";
-    public string Version => "1.0.7";
+    public string Version => "1.1.0";
     public string BuildDate => "2026-12";
     public string DataDir => _root.State.Store.Root;
     public string Motto => "见微知著，览要知时。";
