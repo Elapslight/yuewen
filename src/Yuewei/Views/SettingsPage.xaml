@@ -430,11 +430,11 @@
                     <StackPanel>
                         <Grid>
                             <StackPanel>
-                                <TextBlock Text="定时抓取与启动" Style="{StaticResource T.H2}" />
+                                <TextBlock Text="定时抓取 / 简报与启动" Style="{StaticResource T.H2}" />
                                 <TextBlock Text="{Binding ScheduleHint}" Style="{StaticResource T.Caption}" Margin="0,3,0,0" TextWrapping="Wrap" />
                             </StackPanel>
                             <CheckBox Style="{StaticResource Toggle}" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                      IsChecked="{Binding DailyEnabled}" />
+                                      IsChecked="{Binding DailyEnabled}" ToolTip="每日定时抓取总开关" />
                         </Grid>
 
                         <Grid Margin="0,16,0,0">
@@ -443,10 +443,23 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Margin="0,0,34,0">
-                                <TextBlock Text="每日执行时间" Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="每日抓取时间" Style="{StaticResource FieldLabel}" />
                                 <TextBox Style="{StaticResource Input}" Text="{Binding DailyTime, UpdateSourceTrigger=LostFocus}"
                                          Width="90" HorizontalAlignment="Left" FontFamily="{StaticResource F.Mono}"
+                                         Padding="10,0" Height="32" VerticalContentAlignment="Center"
                                          IsEnabled="{Binding DailyEnabled}" />
+
+                                <TextBlock Text="每日简报生成时间" Style="{StaticResource FieldLabel}" Margin="0,12,0,5" />
+                                <TextBox x:Name="DigestTimeBox" Style="{StaticResource Input}"
+                                         Text="{Binding DigestTime, UpdateSourceTrigger=LostFocus}"
+                                         Width="90" HorizontalAlignment="Left" FontFamily="{StaticResource F.Mono}"
+                                         Padding="10,0" Height="32" VerticalContentAlignment="Center"
+                                         Tag="20:00"
+                                         IsEnabled="{Binding DigestAutoEnabled}" />
+                                <CheckBox Style="{StaticResource Chk}" Content="自动生成当天简报"
+                                          IsChecked="{Binding DigestAutoEnabled}" Margin="0,8,0,0" />
+                                <TextBlock Text="{Binding DigestHint}" Style="{StaticResource FieldHint}"
+                                           MaxWidth="270" TextWrapping="Wrap" />
                             </StackPanel>
                             <StackPanel Grid.Column="1">
                                 <Grid Margin="0,3,0,8">
@@ -561,7 +574,7 @@
                                          Tag="http://127.0.0.1:7890" IsEnabled="{Binding UseProxy}" />
                             </StackPanel>
                             <StackPanel Grid.Column="2">
-                                <TextBlock Text=" &nbsp; " Style="{StaticResource FieldLabel}" />
+                                <TextBlock Text="&#160;" Style="{StaticResource FieldLabel}" />
                                 <StackPanel Orientation="Horizontal">
                                     <CheckBox Style="{StaticResource Chk}" Content="启用代理" IsChecked="{Binding UseProxy}" VerticalAlignment="Center" />
                                     <CheckBox Style="{StaticResource Chk}" Content="忽略证书错误" IsChecked="{Binding IgnoreCert}" Margin="14,0,0,0" VerticalAlignment="Center" />
@@ -569,6 +582,48 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock Text="忽略证书错误会在抓取时接受无效证书，仅建议在你确认是网络中间设备导致时使用。" Style="{StaticResource FieldHint}" />
+
+                        <Border Height="1" Background="{DynamicResource B.Border}" Margin="0,16,0,14" />
+
+                        <!-- 抓取内容发布日期（v1.2.0）：列表页预筛 + 正文发布日期复核 -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="抓取内容的发布日期" Style="{StaticResource FieldLabel}" />
+                                <ComboBox x:Name="CrawlDateModeBox" Style="{StaticResource InputCombo}" Width="160" Height="34"
+                                          FontSize="12.5" SelectedIndex="{Binding CrawlDateModeIndex, Mode=TwoWay}">
+                                    <ComboBoxItem Content="全部日期" />
+                                    <ComboBoxItem Content="今天发布" />
+                                    <ComboBoxItem Content="最近 3 天" />
+                                    <ComboBoxItem Content="最近 7 天" />
+                                    <ComboBoxItem Content="最近 30 天" />
+                                    <ComboBoxItem Content="自定义时间段" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="14,0,0,0" IsEnabled="{Binding IsCustomCrawlDate}">
+                                <TextBlock Text="开始日期" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="CrawlDateFromBox" Style="{StaticResource Input}" Width="112" Height="34"
+                                         Padding="10,0" VerticalContentAlignment="Center"
+                                         Tag="2026-01-01"
+                                         Text="{Binding CrawlDateFrom, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="10,0,0,0" IsEnabled="{Binding IsCustomCrawlDate}">
+                                <TextBlock Text="结束日期" Style="{StaticResource FieldLabel}" />
+                                <TextBox x:Name="CrawlDateToBox" Style="{StaticResource Input}" Width="112" Height="34"
+                                         Padding="10,0" VerticalContentAlignment="Center"
+                                         Tag="2026-12-31"
+                                         Text="{Binding CrawlDateTo, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" Text="{Binding CrawlWindowHint}" Style="{StaticResource FieldHint}"
+                                       Margin="14,0,0,4" VerticalAlignment="Bottom" TextWrapping="Wrap" />
+                        </Grid>
+                        <TextBlock Text="只抓取发布日期落在所选日期/时间段内的文章：列表页上日期明显不符的链接会直接跳过，正文发布日期再复核一次；分不清日期的条目仍会保留。"
+                                   Style="{StaticResource FieldHint}" Margin="0,10,0,0" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 

@@ -10,7 +10,7 @@ public sealed class AboutViewModel : ObservableObject
 
     public AppState App => _root.State;
     public string Author => "Elapslight";
-    public string Version => "1.1.2";
+    public string Version => "1.2.0";
     public string BuildDate => "2026-12";
     public string DataDir => _root.State.Store.Root;
     public string Motto => "见微知著，览要知时。";
@@ -25,6 +25,7 @@ public sealed class AboutViewModel : ObservableObject
         · 本地关键词打分 + 可选 AI 预筛，两道过滤把 token 花在值得的条目上
         · 轻量 / 标准 / 深度 三档推理深度
         · 每日定时抓取，错过自动补跑；支持开机自启
+        · 每日 20:00 自动生成「当天发布」信息的简报；抓取可按发布日期或时间段限定
         · 手动粘贴文本即时提炼；每日简报 Markdown 预览与导出
         · 模块化布局：专注模式占满窗口、可拖动分栏调整比例、详情/结果可进入阅读模式
         · 正文类 Word 标注：高亮、字色、加粗、字号、提取摘录，标注只保存在本机

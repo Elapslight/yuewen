@@ -13,13 +13,19 @@ public sealed class CrawlService
     private readonly WebClientService _web;
     private readonly AppSettings _settings;
     private readonly ScoringService _scoring;
+    private readonly CrawlWindow _window;
+    private int _filteredByDate;
 
     public CrawlService(WebClientService web, AppSettings settings, ScoringService scoring)
     {
         _web = web;
         _settings = settings;
         _scoring = scoring;
+        _window = CrawlWindow.FromSettings(settings);
     }
+
+    /// <summary>The publish-date window this crawl is restricted to (全部日期 when unbounded).</summary>
+    public CrawlWindow Window => _window;
 
     public event Action<LogEntry>? OnLog;
     public event Action<string>? OnProgress;
@@ -34,13 +40,17 @@ public sealed class CrawlService
         public bool Ok { get; set; }
         public int PagesFetched { get; set; }
         public int Candidates { get; set; }
+        /// <summary>Items skipped because their publish date is outside the requested window.</summary>
+        public int FilteredByDate { get; set; }
     }
 
     public async Task<SiteCrawlResult> CrawlSiteAsync(SourceSite site, IReadOnlyList<Article> existing,
         CancellationToken ct = default)
     {
         var result = new SiteCrawlResult();
-        Emit("info", $"开始抓取「{site.Name}」");
+        _filteredByDate = 0;
+        Emit("info", $"开始抓取「{site.Name}」" +
+                     (_window.IsBounded ? $"（只要 {_window.Describe()} 发布的内容）" : ""));
         var seen = new HashSet<string>(
             existing.Where(a => a.SiteId == site.Id).Select(a => Html.CanonicalKey(a.Url)),
             StringComparer.OrdinalIgnoreCase);
@@ -95,6 +105,13 @@ public sealed class CrawlService
                 var key = Html.CanonicalKey(abs);
                 if (seen.Contains(key)) continue;
                 if (IsLikelyListPage(abs, link.Text)) continue;
+                // Date window pre-filter: list pages usually show the publish date next to the
+                // link, so obviously old articles are skipped before we pay for a detail fetch.
+                if (_window.IsBounded)
+                {
+                    var listDate = Html.ParseDate(link.Context) ?? Html.ParseDate(link.Text) ?? Html.ParseDate(abs);
+                    if (listDate is { } ld && !_window.Contains(ld)) { _filteredByDate++; continue; }
+                }
                 var score = CandidateScore(link.Text, link.Context);
                 found.Add((abs, link.Text, link.Context, score));
             }
@@ -149,8 +166,14 @@ public sealed class CrawlService
         await Task.WhenAll(tasks).ConfigureAwait(false);
 
         result.Items.AddRange(bag.OrderByDescending(a => a.PublishedAt ?? a.FetchedAt));
+        result.FilteredByDate = _filteredByDate;
         result.Ok = result.Items.Count > 0 || result.PagesFetched > 0;
         result.Status = result.Items.Count > 0 ? $"新增 {result.Items.Count} 条" : "无可入库条目";
+        if (result.FilteredByDate > 0)
+        {
+            result.Status += $"（发布日期过滤 {result.FilteredByDate} 条）";
+            Emit("info", $"「{site.Name}」按发布日期（{_window.Describe()}）跳过 {result.FilteredByDate} 条");
+        }
         Emit(result.Items.Count > 0 ? "ok" : "info", $"「{site.Name}」{result.Status}");
         return result;
     }
@@ -195,6 +218,12 @@ public sealed class CrawlService
                         ?? Html.ParseDate(body.Length > 400 ? body[..400] : body)
                         ?? Html.ParseDate(url);
         if (published is { } pd && pd > DateTime.Now.AddDays(2)) published = null;
+        // Date window (second gate): the detail page's own publish date wins over the list text.
+        if (_window.IsBounded && published is { } windowed && !_window.Contains(windowed))
+        {
+            System.Threading.Interlocked.Increment(ref _filteredByDate);
+            return null;
+        }
 
         var hits = _scoring.Score(title, body);
         return new Article

@@ -53,7 +53,7 @@ public sealed class ReportsViewModel : ObservableObject
     public string DigestTitle => Selected == null ? "还没有简报" : $"{Selected.Date} 每日简报";
     public string DigestMeta => Selected == null
         ? "点击右上角「生成今日简报」"
-        : $"{Selected.ArticleCount} 条信息 · {Selected.Model} · {Selected.CreatedAt:HH:mm} 生成";
+        : $"{Selected.ArticleCount} 条当天发布 · {Selected.Model} · {Selected.CreatedAt:HH:mm} 生成";
 
     public string Status
     {
@@ -61,7 +61,7 @@ public sealed class ReportsViewModel : ObservableObject
         private set => Set(ref _status, value);
     }
 
-    public string TodayCountText => $"今日可汇总 {State.ArticlesFetchedOn(DateTime.Today).Count(a => a.AnalysisState == AnalysisState.Done)} 条已分析信息";
+    public string TodayCountText => $"今日发布 {State.ArticlesPublishedOn(DateTime.Today).Count(a => a.AnalysisState == AnalysisState.Done)} 条已分析信息";
 
     public void Refresh()
     {
@@ -75,7 +75,7 @@ public sealed class ReportsViewModel : ObservableObject
     {
         if (Selected == null) { SourceItems.ClearFast(); return; }
         if (!DateTime.TryParse(Selected.Date, out var day)) return;
-        SourceItems.ReplaceAll(State.ArticlesFetchedOn(day)
+        SourceItems.ReplaceAll(State.ArticlesPublishedOn(day)
             .Where(a => a.AnalysisState == AnalysisState.Done)
             .OrderByDescending(a => a.EffectiveTime)
             .Take(40)

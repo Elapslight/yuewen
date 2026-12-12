@@ -178,6 +178,12 @@ public sealed class AppState : ObservableObject
     public List<Article> ArticlesFetchedOn(DateTime day) =>
         OnUi(() => Articles.Where(a => a.FetchedAt.Date == day).OrderByDescending(a => a.FetchedAt).ToList());
 
+    /// <summary>Articles *published* on <paramref name="day"/> (fetch day when the page had no
+    /// date). This is what 每日简报 summarises since v1.2.0 — not everything fetched today.</summary>
+    public List<Article> ArticlesPublishedOn(DateTime day) =>
+        OnUi(() => Articles.Where(a => (a.PublishedAt ?? a.FetchedAt).Date == day)
+            .OrderByDescending(a => a.PublishedAt ?? a.FetchedAt).ToList());
+
     // ---------------- mutations ----------------
 
     public bool AddArticle(Article a, out string reason)

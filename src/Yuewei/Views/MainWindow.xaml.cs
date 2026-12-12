@@ -86,6 +86,9 @@ public partial class MainWindow : Window
             {
                 if (Vm.State.Settings.AutoAnalyzeNew) Vm.Queue.EnqueueAllPending();
                 await Vm.Scheduler.CatchUpOnStartupAsync();
+                // 20:00 digest catch-up: build today's digest if the evening slot passed while
+                // the machine was off (data from the crawl catch-up above is used if it ran).
+                await Vm.Scheduler.CatchUpDigestAsync();
             }
 
             if (minimized)

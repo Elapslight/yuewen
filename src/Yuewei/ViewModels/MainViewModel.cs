@@ -253,6 +253,7 @@ public sealed class MainViewModel : ObservableObject
         // via a toast that analysis can be补做 later.
         var aiReady = Ai.ConfigurationProblem == null;
         var autoAnalyze = aiReady && State.Settings.AutoAnalyzeNew;
+        var dateWindow = CrawlWindow.FromSettings(State.Settings);
         if (!aiReady)
             ShowToast("未配置 AI 接口：本轮只抓取，配置好可在「AI 分析」页补做", ToastKind.Warning, 5);
         else if (!State.Settings.AutoAnalyzeNew)
@@ -270,6 +271,7 @@ public sealed class MainViewModel : ObservableObject
         else
         {
             var msg = $"抓取完成：新增 {Runner.Progress.NewItems} 条";
+            if (dateWindow.IsBounded) msg += $"（只要 {dateWindow.Describe()} 发布的内容）";
             if (autoAnalyze) msg += $"，分析 {Runner.Progress.Analyzed} 条";
             else if (Runner.Progress.NewItems > 0 && !aiReady) msg += "（未分析，待配置 AI）";
             else if (Runner.Progress.NewItems > 0) msg += "（自动分析已关闭，待手动分析）";

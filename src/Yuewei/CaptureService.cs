@@ -54,6 +54,20 @@ public static class CaptureService
                 Capture(window, Path.Combine(outDir, key + ".png"));
             }
 
+            // ---- v1.2.0: 设置页下半部分（简报时间 / 抓取日期范围） ----
+            vm.Navigate("settings");
+            await Task.Delay(700);
+            var scroll = FindVisual<System.Windows.Controls.ScrollViewer>(window);
+            if (scroll != null)
+            {
+                scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * 0.62);
+                await Task.Delay(450);
+                Capture(window, Path.Combine(outDir, "settings-schedule.png"));
+                scroll.ScrollToEnd();
+                await Task.Delay(450);
+                Capture(window, Path.Combine(outDir, "settings-crawl-window.png"));
+            }
+
             // ---- 模块化布局：阅读模式 / 专注模式 ----
             vm.Navigate("inbox");
             if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
@@ -134,6 +148,20 @@ public static class CaptureService
         encoder.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(path);
         encoder.Save(fs);
+    }
+
+    private static T? FindVisual<T>(DependencyObject root, int depth = 0) where T : DependencyObject
+    {
+        if (depth > 60) return null;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            var found = FindVisual<T>(child, depth + 1);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     /// <summary>Annotates the first demo article so the docs screenshot shows the Word-like tools.</summary>

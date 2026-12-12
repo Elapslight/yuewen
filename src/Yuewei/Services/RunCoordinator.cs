@@ -118,7 +118,8 @@ public sealed class RunCoordinator
         Progress.Phase = RunPhase.Crawling;
         var sites = _state.Sources.Where(s => s.Enabled).ToList();
         Progress.SitesTotal = sites.Count;
-        Report($"开始抓取 {sites.Count} 个信息源");
+        var window = CrawlWindow.FromSettings(_state.Settings);
+        Report($"开始抓取 {sites.Count} 个信息源（发布日期：{window.Describe()}）");
         if (sites.Count == 0)
         {
             Report("没有启用中的信息源");
@@ -132,6 +133,7 @@ public sealed class RunCoordinator
 
         var existing = _state.SnapshotArticles();
         var fresh = new List<Article>();
+        var filteredByDate = 0;
         foreach (var site in sites)
         {
             ct.ThrowIfCancellationRequested();
@@ -144,6 +146,7 @@ public sealed class RunCoordinator
                 site.LastRunAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
                 site.LastStatus = r.Status;
                 site.LastCount = r.Items.Count;
+                filteredByDate += r.FilteredByDate;
                 foreach (var a in r.Items)
                 {
                     if (_state.AddArticle(a, out _))
@@ -172,7 +175,8 @@ public sealed class RunCoordinator
 
         _state.MarkDirty("sources");
         _state.MarkDirty("articles");
-        Log.Ok($"抓取结束：新增 {fresh.Count} 条");
+        Log.Ok($"抓取结束：新增 {fresh.Count} 条" +
+               (filteredByDate > 0 ? $"，按发布日期（{window.Describe()}）过滤 {filteredByDate} 条" : ""));
         if (fresh.Count > 0 && _state.Settings.ToastOnNew)
             Toast?.Invoke($"抓到 {fresh.Count} 条新信息");
 
@@ -196,7 +200,8 @@ public sealed class RunCoordinator
 
         // leave the rest for the analyse phase
         Progress.Phase = RunPhase.Done;
-        Report($"抓取完成：新增 {Progress.NewItems} 条");
+        Report($"抓取完成：新增 {Progress.NewItems} 条" +
+               (filteredByDate > 0 ? $"，发布日期过滤 {filteredByDate} 条" : ""));
     }
 
     private async Task AnalyzePhaseAsync(CancellationToken ct)
@@ -238,16 +243,27 @@ public sealed class RunCoordinator
         Report($"分析完成 {Progress.Analyzed}/{candidates.Count}", RunPhase.Analyzing);
     }
 
+    /// <summary>Publish day of an article; falls back to the fetch day when the page had no
+    /// date (manual paste / failed date parsing), so "当天发布的消息" still covers those.</summary>
+    public static DateTime PublishDay(Article a) => (a.PublishedAt ?? a.FetchedAt).Date;
+
+    /// <summary>Articles summarised in the digest for <paramref name="day"/>: only the ones
+    /// *published* that day — not everything fetched today. Analysed items win; if none are
+    /// analysed yet the still-pending ones are summarised locally instead of returning nothing.</summary>
+    public static List<Article> DigestCandidates(IEnumerable<Article> articles, DateTime day)
+    {
+        var published = articles.Where(a => PublishDay(a) == day.Date).ToList();
+        var analyzed = published.Where(a => a.AnalysisState == AnalysisState.Done).ToList();
+        return analyzed.Count > 0 ? analyzed : published;
+    }
+
     public async Task<DigestRecord?> GenerateDigestAsync(DateTime day, CancellationToken ct = default)
     {
         var label = day.ToString("yyyy-MM-dd");
-        var todayItems = _state.ArticlesFetchedOn(day);
-        var analyzed = todayItems.Where(a => a.AnalysisState == AnalysisState.Done).ToList();
-        // 分析完成的优先；一条都没有也能生成，只是退回当天全部条目（AI 失败时同样走本地汇总）
-        var items = analyzed.Count > 0 ? analyzed : todayItems;
+        var items = DigestCandidates(_state.SnapshotArticles(), day);
         if (items.Count == 0)
         {
-            Report($"今天还没有抓取到信息，无法生成 {label} 简报", RunPhase.Digest);
+            Report($"{label} 当天没有发布的信息，无法生成简报", RunPhase.Digest);
             return null;
         }
 
@@ -256,7 +272,7 @@ public sealed class RunCoordinator
         var md = "";
         if (_ai.IsConfigured)
         {
-            Report($"正在生成 {label} 简报（{items.Count} 条）", RunPhase.Digest);
+            Report($"正在生成 {label} 简报（当天发布 {items.Count} 条）", RunPhase.Digest);
             try
             {
                 md = (await _ai.DigestAsync(label, items, ct).ConfigureAwait(false)).Trim();
@@ -296,7 +312,7 @@ public sealed class RunCoordinator
         var sb = new StringBuilder();
         sb.AppendLine($"# {label} 每日简报");
         sb.AppendLine();
-        sb.AppendLine($"> 共 {items.Count} 条 · 本地汇总" +
+        sb.AppendLine($"> 共 {items.Count} 条 · 当天发布 · 本地汇总" +
                       (aiAttempted ? "（AI 未返回可用正文，已自动回退）" : "（未配置 AI 接口）"));
         sb.AppendLine();
 
@@ -320,7 +336,7 @@ public sealed class RunCoordinator
 
         sb.AppendLine();
         sb.AppendLine("## 说明");
-        sb.AppendLine("本简报在 AI 接口不可用或未返回正文时由本地汇总生成，仅依据已抓取的标题与摘要，未做推断。");
+        sb.AppendLine("本简报只汇总当天发布的信息（发布日期缺失时按抓取日期），由本地汇总生成，仅依据标题与摘要，未做推断。");
         return sb.ToString();
 
         static string GroupOf(Article a) =>

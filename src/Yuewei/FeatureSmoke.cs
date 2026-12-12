@@ -249,15 +249,58 @@ public static class FeatureSmoke
                     }
                 }
 
+                // ---------- v1.2.0: digest schedule + crawl publish-date window ----------
+                if (settingsPage != null)
+                {
+                    var digestTimeBox = FindVisual<TextBox>(settingsPage, t => t.Name == "DigestTimeBox");
+                    Check("设置页有简报生成时间",
+                        digestTimeBox != null && digestTimeBox.Text == vm.State.Settings.DigestTime,
+                        digestTimeBox == null ? "未找到" : digestTimeBox.Text);
+
+                    var modeBox = FindVisual<ComboBox>(settingsPage, c => c.Name == "CrawlDateModeBox");
+                    Check("设置页有抓取日期范围选择",
+                        modeBox != null && modeBox.Items.Count == 6,
+                        modeBox == null ? "未找到" : modeBox.Items.Count + " 项");
+
+                    var oldMode = vm.Settings.CrawlDateModeIndex;
+                    var oldFrom = vm.Settings.CrawlDateFrom;
+                    var oldTo = vm.Settings.CrawlDateTo;
+                    try
+                    {
+                        vm.Settings.CrawlDateModeIndex = 1; // 今天发布
+                        await Settle(window, 150);
+                        var todayWindow = CrawlWindow.FromSettings(vm.State.Settings);
+                        Check("抓取日期范围可选「今天发布」", todayWindow.Contains(DateTime.Today),
+                            vm.Settings.CrawlWindowHint);
+
+                        vm.Settings.CrawlDateModeIndex = 5; // 自定义
+                        vm.Settings.CrawlDateFrom = "2026-01-01";
+                        vm.Settings.CrawlDateTo = "2026-01-31";
+                        await Settle(window, 150);
+                        var customWindow = CrawlWindow.FromSettings(vm.State.Settings);
+                        Check("抓取日期范围可自定义时间段",
+                            customWindow.Contains(new DateTime(2026, 1, 15)) &&
+                            !customWindow.Contains(new DateTime(2026, 2, 1)),
+                            vm.Settings.CrawlWindowHint);
+                    }
+                    finally
+                    {
+                        vm.Settings.CrawlDateModeIndex = oldMode;
+                        vm.Settings.CrawlDateFrom = oldFrom;
+                        vm.Settings.CrawlDateTo = oldTo;
+                    }
+                }
+
                 // ---------- digest: must generate even when the AI answers nothing ----------
                 var savedKey = vm.State.Settings.ApiKey;
                 try
                 {
                     vm.State.Settings.ApiKey = "";
                     vm.Ai.Reset();
-                    // demo data may have been seeded on an earlier day, so digest that day
+                    // v1.2.0 digest summarises articles *published* that day, so digest the newest
+                    // publish day present in the demo data (not the fetch day).
                     var digestDay = vm.State.SnapshotArticles()
-                        .Select(a => a.FetchedAt.Date)
+                        .Select(a => (a.PublishedAt ?? a.FetchedAt).Date)
                         .DefaultIfEmpty(DateTime.Today)
                         .Max();
                     var digest = await vm.Runner.GenerateDigestAsync(digestDay);
@@ -272,6 +315,53 @@ public static class FeatureSmoke
                 finally
                 {
                     vm.State.Settings.ApiKey = savedKey;
+                    vm.Ai.Reset();
+                }
+
+                // ---------- v1.2.0: 20:00 自动简报路径（测试钩子，不等到 20 点） ----------
+                var savedKey2 = vm.State.Settings.ApiKey;
+                var savedLastDigest = vm.State.Settings.LastDigestDate;
+                Yuewei.Models.Article? autoArticle = null;
+                try
+                {
+                    vm.State.Settings.ApiKey = "";
+                    vm.Ai.Reset();
+                    var now = DateTime.Now;
+                    autoArticle = new Yuewei.Models.Article
+                    {
+                        Title = "自动简报测试条目",
+                        Url = "https://example.gov.cn/auto-digest-" + Guid.NewGuid().ToString("N"),
+                        SiteName = "测试信息源",
+                        SourceCategory = "国家政策",
+                        PublishedAt = now,
+                        FetchedAt = now,
+                        Summary = "自动简报测试摘要：用于验证 20:00 自动生成路径。",
+                        Relevance = 4,
+                        AnalysisState = Yuewei.Models.AnalysisState.Done
+                    };
+                    vm.State.AddArticle(autoArticle, out _);
+                    vm.State.Settings.DigestAutoEnabled = true;
+                    vm.State.Settings.DigestTime = "20:00";
+                    vm.State.Settings.LastDigestDate = "";
+                    await vm.Scheduler.RunDigestOnceAsync(DateTime.Now);
+                    await Settle(window, 700);
+
+                    var todayLabel = DateTime.Today.ToString("yyyy-MM-dd");
+                    var autoDigest = vm.State.Digests.FirstOrDefault(d => d.Date == todayLabel);
+                    Check("20:00 自动简报路径可生成当天简报", autoDigest != null, autoDigest?.Model ?? "null");
+                    Check("自动简报只汇总当天发布的信息",
+                        autoDigest != null && autoDigest.Markdown.Contains("自动简报测试条目"));
+                    Check("自动简报记录今日已生成", vm.State.Settings.LastDigestDate == todayLabel,
+                        vm.State.Settings.LastDigestDate);
+                    if (autoDigest != null) vm.State.RemoveDigest(autoDigest);
+                }
+                finally
+                {
+                    if (autoArticle != null) vm.State.RemoveArticle(autoArticle);
+                    vm.State.Settings.LastDigestDate = savedLastDigest;
+                    vm.State.Settings.DigestAutoEnabled = true;
+                    vm.State.Settings.DigestTime = "20:00";
+                    vm.State.Settings.ApiKey = savedKey2;
                     vm.Ai.Reset();
                 }
 

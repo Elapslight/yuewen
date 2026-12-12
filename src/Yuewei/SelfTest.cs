@@ -69,6 +69,7 @@ public static class SelfTest
 
         Section("真实页面解析（离线基准）");
         TestRealPages();
+        TestCrawlDatePrefilter();
 
         Report.AppendLine();
         Report.AppendLine($"结果：{_passed} 通过，{_failed} 失败");
@@ -452,6 +453,49 @@ public static class SelfTest
         Check("文章字号字段默认 0", Math.Abs(new Article().AnnotationFontSize) < 1e-9);
     }
 
+    /// <summary>v1.2.0: the list-page date pre-filter only helps when list text really carries
+    /// publish dates; verify against the saved real list pages.</summary>
+    private static void TestCrawlDatePrefilter()
+    {
+        var fixtures = FindFixtures();
+        if (fixtures == null)
+        {
+            Check("缺少 fixtures 目录，日期预筛无法验证", false);
+            return;
+        }
+        var listFile = Path.Combine(fixtures, "gov.cn-zhengce.html");
+        if (!File.Exists(listFile)) listFile = Path.Combine(fixtures, "gov.cn-list1.html");
+        if (!File.Exists(listFile))
+        {
+            Check("列表页 fixture 存在", false);
+            return;
+        }
+
+        var html = File.ReadAllText(listFile);
+        var baseUri = new Uri("https://www.gov.cn/");
+        int total = 0, dated = 0;
+        foreach (var link in Html.ExtractLinks(html))
+        {
+            var abs = Html.NormalizeUrl(link.Href, baseUri);
+            if (string.IsNullOrWhiteSpace(abs) || !abs.Contains("/zhengce/", StringComparison.Ordinal)) continue;
+            total++;
+            if (Html.ParseDate(link.Context) != null) dated++;
+        }
+        Check("列表页候选能解析发布日期（日期预筛可用）", total > 0 && dated > 0,
+            $"{dated}/{total} 条带日期");
+
+        var firstDate = Html.ExtractLinks(html)
+            .Select(l => Html.ParseDate(l.Context))
+            .FirstOrDefault(d => d != null);
+        if (firstDate is { } fd)
+        {
+            var window = new CrawlWindow(DateTime.Today.AddDays(-6), DateTime.Today);
+            Check("日期窗口能正确判定列表页日期",
+                window.Contains(fd) == (fd.Date >= window.From && fd.Date <= window.To),
+                fd.ToString("yyyy-MM-dd"));
+        }
+    }
+
     private static void TestSchedulerAndDigest()
     {
         var today = new DateTime(2026, 12, 12);
@@ -475,26 +519,90 @@ public static class SelfTest
         {
             new()
             {
-                Title = "关于促进数据产业发展的意见",
+                Title = "今天发布的已分析",
                 SourceCategory = "国家政策",
                 Summary = "提出培育数据产业集聚区。",
+                PublishedAt = new DateTime(2026, 12, 12, 9, 0, 0),
+                FetchedAt = new DateTime(2026, 12, 12, 10, 0, 0),
                 Relevance = 5,
                 AnalysisState = AnalysisState.Done
             },
             new()
             {
-                Title = "安徽省新能源专项资金申报",
+                Title = "今天发布的待分析",
                 SourceCategory = "地方政务",
                 Summary = "单个项目最高补助2000万元。",
+                PublishedAt = new DateTime(2026, 12, 12, 11, 0, 0),
+                FetchedAt = new DateTime(2026, 12, 12, 12, 0, 0),
                 Relevance = 4,
+                AnalysisState = AnalysisState.Pending
+            },
+            new()
+            {
+                Title = "昨天发布的已分析",
+                SourceCategory = "部委发布",
+                Summary = "昨天发布的历史政策。",
+                PublishedAt = new DateTime(2026, 12, 11, 9, 0, 0),
+                FetchedAt = new DateTime(2026, 12, 12, 8, 0, 0),
+                Relevance = 5,
                 AnalysisState = AnalysisState.Done
             }
         };
-        var md = RunCoordinator.BuildLocalDigest("2026-12-12", articles, aiAttempted: false);
+
+        // v1.2.0: 每日简报只汇总「当天发布」的信息，而不是今天抓取的所有信息
+        var picked = RunCoordinator.DigestCandidates(articles, new DateTime(2026, 12, 12));
+        Check("简报只汇总当天发布的信息",
+            picked.Count == 1 && picked[0].Title == "今天发布的已分析",
+            string.Join(" / ", picked.Select(a => a.Title)));
+        Check("今天未分析时退回当天发布条目",
+            RunCoordinator.DigestCandidates(
+                articles.Where(a => a.AnalysisState != AnalysisState.Done), new DateTime(2026, 12, 12))
+                .All(a => a.PublishedAt!.Value.Date == new DateTime(2026, 12, 12)));
+        Check("其它日期发布的不进当天简报",
+            RunCoordinator.DigestCandidates(articles, new DateTime(2026, 12, 10)).Count == 0);
+
+        // v1.2.0: 20:00 每日简报定时
+        Check("20 点之前不生成简报",
+            !SchedulerService.IsDigestDue(today.AddHours(19), "20:00", yesterday, "", out _));
+        Check("20 点之后应生成简报",
+            SchedulerService.IsDigestDue(today.AddHours(20).AddMinutes(1), "20:00", yesterday, "", out _));
+        Check("当天已生成简报则不重复",
+            !SchedulerService.IsDigestDue(today.AddHours(21), "20:00", "2026-12-12", "", out _));
+        Check("简报时间格式异常时按 20:00 判定",
+            SchedulerService.IsDigestDue(today.AddHours(21), "abc", yesterday, "", out var digestDue) &&
+            digestDue.Hour == 20);
+
+        // v1.2.0: 抓取内容发布日期窗口
+        var todayWindow = CrawlWindow.FromSettings(new AppSettings { CrawlDateMode = "today" }, today);
+        Check("抓取日期窗口：今天发布",
+            todayWindow.Contains(today) && !todayWindow.Contains(today.AddDays(-1)) && todayWindow.Contains(today.AddDays(-1).AddHours(23)) == false);
+        var weekWindow = CrawlWindow.FromSettings(new AppSettings { CrawlDateMode = "last7" }, today);
+        Check("抓取日期窗口：最近 7 天",
+            weekWindow.Contains(today.AddDays(-6)) && !weekWindow.Contains(today.AddDays(-7)));
+        var customWindow = CrawlWindow.FromSettings(new AppSettings
+        {
+            CrawlDateMode = "custom",
+            CrawlDateFrom = "2026-12-01",
+            CrawlDateTo = "2026-12-10"
+        }, today);
+        Check("抓取日期窗口：自定义时间段",
+            customWindow.Contains(new DateTime(2026, 12, 5)) && !customWindow.Contains(new DateTime(2026, 12, 11)));
+        var reversedWindow = CrawlWindow.FromSettings(new AppSettings
+        {
+            CrawlDateMode = "custom",
+            CrawlDateFrom = "2026-12-10",
+            CrawlDateTo = "2026-12-01"
+        }, today);
+        Check("抓取日期窗口：起止颠倒自动纠正", reversedWindow.Contains(new DateTime(2026, 12, 5)));
+        Check("抓取日期窗口：非法自定义回退为不限",
+            !CrawlWindow.FromSettings(new AppSettings { CrawlDateMode = "custom", CrawlDateFrom = "abc" }, today).IsBounded);
+        Check("抓取日期窗口：提示文案",
+            todayWindow.Describe().Contains("当天发布") && new CrawlWindow(null, null).Describe() == "全部日期");
+
+        var md = RunCoordinator.BuildLocalDigest("2026-12-12", articles.Take(1).ToList(), aiAttempted: false);
         Check("本地汇总简报包含标题与要点", md.Contains("# 2026-12-12 每日简报") && md.Contains("## 今日要点"),
             md.Length + " 字符");
-        Check("本地汇总简报分组并注明来源",
-            md.Contains("### 国家政策") && md.Contains("### 地方政务") && md.Contains("未配置 AI 接口"));
+        Check("本地汇总简报注明当天发布与来源", md.Contains("当天发布") && md.Contains("### 国家政策"));
         Check("本地汇总简报不臆造内容", md.Contains("未做推断"));
     }
 

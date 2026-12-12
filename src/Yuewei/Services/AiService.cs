@@ -182,8 +182,9 @@ public sealed class AiService
     public async Task<string> DigestAsync(string dateLabel, List<Article> articles, CancellationToken ct = default)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"你是「阅微」的每日摘要编辑。以下是 {dateLabel} 抓取并分析过的条目，请生成一份中文每日简报。");
-        sb.AppendLine("要求：按来源分类组织；先给3-5条「今日要点」；每条按「【分类】标题 — 一句话价值」呈现；");
+        sb.AppendLine($"你是「阅微」的每日摘要编辑。以下是 {dateLabel} 当天发布的条目（已做过 AI 分析），请生成一份中文每日简报。");
+        sb.AppendLine("要求：只汇总这些「当天发布」的信息，不要补充其它日期内容；按来源分类组织；");
+        sb.AppendLine("先给3-5条「今日要点」；每条按「【分类】标题 — 一句话价值」呈现；");
         sb.AppendLine("最后给一段「趋势观察」（2-3句，只基于材料推断，不编造）；整体控制在 900 字内；使用 Markdown。");
         sb.AppendLine();
         foreach (var a in articles)

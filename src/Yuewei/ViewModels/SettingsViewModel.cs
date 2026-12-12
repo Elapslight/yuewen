@@ -385,10 +385,13 @@ public sealed class SettingsViewModel : ObservableObject
     {
         get
         {
-            if (!S.DailyEnabled) return "定时抓取已关闭；仍可用概览页的「立即抓取」。";
-            return S.RunOnStartup
-                ? $"每天 {S.DailyTime} 自动抓取；若错过（关机/休眠），启动后会补跑一次。"
-                : $"每天 {S.DailyTime} 自动抓取；应用需保持运行或开机自启。";
+            var parts = new System.Collections.Generic.List<string>();
+            if (S.DailyEnabled) parts.Add($"每天 {S.DailyTime} 自动抓取");
+            if (S.DigestAutoEnabled) parts.Add($"每天 {S.DigestTime} 自动生成「当天发布」简报");
+            if (parts.Count == 0) return "定时抓取与简报自动生成都已关闭；仍可用「立即抓取」和「生成今日简报」。";
+            var text = string.Join("；", parts) + "。";
+            text += S.RunOnStartup ? "错过（关机/休眠）会在下次启动后补跑。" : "应用需保持运行或开机自启才能按时执行。";
+            return text;
         }
     }
 
@@ -435,6 +438,92 @@ public sealed class SettingsViewModel : ObservableObject
     {
         get => S.RetentionDays;
         set { S.RetentionDays = Math.Clamp(value, 0, 3650); OnPropertyChanged(); }
+    }
+
+    // ---------------- daily digest schedule (v1.2.0) ----------------
+
+    public bool DigestAutoEnabled
+    {
+        get => S.DigestAutoEnabled;
+        set
+        {
+            if (S.DigestAutoEnabled == value) return;
+            S.DigestAutoEnabled = value;
+            State.MarkDirty("settings");
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DigestHint));
+            _root.ShowToast(value ? "已开启每日简报自动生成" : "已关闭每日简报自动生成", ToastKind.Info);
+        }
+    }
+
+    public string DigestTime
+    {
+        get => S.DigestTime;
+        set { S.DigestTime = value; OnPropertyChanged(); OnPropertyChanged(nameof(DigestHint)); }
+    }
+
+    public string DigestHint => S.DigestAutoEnabled
+        ? $"每天 {S.DigestTime} 自动汇总「当天发布」的信息；错过（关机/休眠）会在下次启动后补生成。"
+        : "已关闭自动生成；仍可在「每日简报」页手动生成。";
+
+    // ---------------- crawl publish-date window (v1.2.0) ----------------
+
+    public int CrawlDateModeIndex
+    {
+        get
+        {
+            var index = Array.IndexOf(CrawlWindow.Modes, (S.CrawlDateMode ?? "all").Trim().ToLowerInvariant());
+            return index < 0 ? 0 : index;
+        }
+        set
+        {
+            if (value is < 0 or > 5) return;
+            S.CrawlDateMode = CrawlWindow.Modes[value];
+            State.MarkDirty("settings");
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCustomCrawlDate));
+            OnPropertyChanged(nameof(CrawlWindowHint));
+        }
+    }
+
+    public bool IsCustomCrawlDate => CrawlDateModeIndex == 5;
+
+    public string CrawlDateFrom
+    {
+        get => S.CrawlDateFrom;
+        set
+        {
+            S.CrawlDateFrom = value;
+            State.MarkDirty("settings");
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CrawlWindowHint));
+        }
+    }
+
+    public string CrawlDateTo
+    {
+        get => S.CrawlDateTo;
+        set
+        {
+            S.CrawlDateTo = value;
+            State.MarkDirty("settings");
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CrawlWindowHint));
+        }
+    }
+
+    public string CrawlWindowHint
+    {
+        get
+        {
+            var window = CrawlWindow.FromSettings(S);
+            if (!window.IsBounded)
+                return "当前：全部日期（列表页上的旧文章也会抓取）。选择日期后只抓该时间段内发布的文章。";
+            var hint = $"当前：{window.Describe()}";
+            if (S.CrawlDateMode == "custom" && window.From == null && window.To == null)
+                hint += "；请填写开始/结束日期（yyyy-MM-dd）";
+            return hint + "；该范围会同时用于列表页预筛与正文发布日期复核。";
+        }
     }
 
     // ---------------- appearance ----------------

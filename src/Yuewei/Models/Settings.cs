@@ -67,6 +67,13 @@ public sealed class AppSettings : ObservableObject
     public int ContentMaxChars { get; set; } = 4000;
     public bool PreviewOnly { get; set; } = false; // analyse excerpt only → fewer tokens
 
+    // ---- Crawl date window (publish date) ----
+    /// <summary>all | today | last3 | last7 | last30 | custom</summary>
+    public string CrawlDateMode { get; set; } = "all";
+    /// <summary>yyyy-MM-dd; only used when CrawlDateMode == custom.</summary>
+    public string CrawlDateFrom { get; set; } = "";
+    public string CrawlDateTo { get; set; } = "";
+
     // ---- Schedule ----
     public bool DailyEnabled { get; set; } = true;
     public string DailyTime { get; set; } = "08:00";
@@ -77,6 +84,15 @@ public sealed class AppSettings : ObservableObject
     public string LastRunDate { get; set; } = "";
     /// <summary>yyyy-MM-dd HH:mm of the last started run, shown on the dashboard.</summary>
     public string LastRunAt { get; set; } = "";
+
+    // ---- Daily digest schedule ----
+    /// <summary>Generate the daily digest automatically at <see cref="DigestTime"/>.</summary>
+    public bool DigestAutoEnabled { get; set; } = true;
+    /// <summary>HH:mm; the digest summarises articles *published* that day.</summary>
+    public string DigestTime { get; set; } = "20:00";
+    /// <summary>yyyy-MM-dd of the last auto-generated digest (manual generation does not set it,
+    /// so the 20:00 job still refreshes an earlier manual preview).</summary>
+    public string LastDigestDate { get; set; } = "";
 
     // ---- Behaviour ----
     public string DataFolder { get; set; } = "data";
