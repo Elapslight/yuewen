@@ -16,11 +16,17 @@ namespace Yuewei.Views;
 public partial class InboxPage : UserControl
 {
     private readonly DispatcherTimer _annotationTimer;
+    private readonly DispatcherTimer _analysisTimer;
     private Article? _annotationTarget;
+    private Article? _analysisTarget;
     private bool _loadingDocument;
+    private bool _loadingAnalysisDocument;
     private bool _syncingFontSize;
+    private bool _syncingAnalysisFontSize;
     private RichTextBox? _editor;
+    private RichTextBox? _analysisEditor;
     private ComboBox? _fontSizeBox;
+    private ComboBox? _analysisFontSizeBox;
 
     public InboxPage()
     {
@@ -34,16 +40,24 @@ public partial class InboxPage : UserControl
             _annotationTimer.Stop();
             SaveAnnotation();
         };
+        _analysisTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _analysisTimer.Tick += (_, _) =>
+        {
+            _analysisTimer.Stop();
+            SaveAnalysisAnnotation();
+        };
 
         DataContextChanged += (_, _) => Hook();
         Loaded += (_, _) =>
         {
             Hook();
             LoadAnnotation();
+            LoadAnalysisAnnotation();
         };
         Unloaded += (_, _) =>
         {
             SaveAnnotation();
+            SaveAnalysisAnnotation();
             if (Vm != null) Vm.DetailRefresh -= OnDetailRefresh;
         };
     }
@@ -59,7 +73,9 @@ public partial class InboxPage : UserControl
     private void OnDetailRefresh()
     {
         SaveAnnotation();
+        SaveAnalysisAnnotation();
         LoadAnnotation();
+        LoadAnalysisAnnotation();
     }
 
     // ---------------- Word-like annotation ----------------
@@ -69,8 +85,18 @@ public partial class InboxPage : UserControl
         get
         {
             if (_editor is { IsLoaded: true }) return _editor;
-            _editor = FindChild<RichTextBox>(this);
+            _editor = FindChild<RichTextBox>(this, r => (r.Tag as string) == "article-body");
             return _editor;
+        }
+    }
+
+    private RichTextBox? AnalysisEditor
+    {
+        get
+        {
+            if (_analysisEditor is { IsLoaded: true }) return _analysisEditor;
+            _analysisEditor = FindChild<RichTextBox>(this, r => (r.Tag as string) == "analysis-editor");
+            return _analysisEditor;
         }
     }
 
@@ -164,6 +190,72 @@ public partial class InboxPage : UserControl
         editor.Focus();
     }
 
+    // ---------------- AI result block font size ----------------
+
+    private ComboBox? AnalysisFontSizeBox
+    {
+        get
+        {
+            if (_analysisFontSizeBox is { IsLoaded: true }) return _analysisFontSizeBox;
+            _analysisFontSizeBox = FindChild<ComboBox>(this, c => (c.Tag as string) == "analysis-fontsize");
+            return _analysisFontSizeBox;
+        }
+    }
+
+    private void SyncAnalysisFontSizeBox(double saved)
+    {
+        var box = AnalysisFontSizeBox;
+        if (box == null) return;
+        var target = RichTextService.EffectiveFontSize(saved);
+        _syncingAnalysisFontSize = true;
+        try
+        {
+            ComboBoxItem? best = null;
+            var bestDelta = double.MaxValue;
+            foreach (var item in box.Items.OfType<ComboBoxItem>())
+            {
+                if (!TrySizeFromItem(item, out var value)) continue;
+                var delta = Math.Abs(value - target);
+                if (delta < bestDelta)
+                {
+                    bestDelta = delta;
+                    best = item;
+                }
+            }
+            box.SelectedItem = best;
+        }
+        finally
+        {
+            _syncingAnalysisFontSize = false;
+        }
+    }
+
+    private void OnAnalysisFontSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingAnalysisFontSize) return;
+        if (sender is not ComboBox box || !TrySizeFromItem(box.SelectedItem, out var size)) return;
+        var article = Vm?.Selected?.Model;
+        var editor = AnalysisEditor;
+        if (article == null || editor == null) return;
+
+        if (!editor.Selection.IsEmpty)
+        {
+            editor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size);
+            editor.Focus();
+            return;
+        }
+
+        var doc = editor.Document;
+        new TextRange(doc.ContentStart, doc.ContentEnd).ApplyPropertyValue(TextElement.FontSizeProperty, size);
+        doc.FontSize = size;
+        article.AnalysisFontSize = size;
+        _analysisTarget = article;
+        SaveAnalysisAnnotation();
+        Vm?.State.MarkDirty("articles");
+        Vm?.Root.ShowToast("AI 结果字号：" + size.ToString("0.#", CultureInfo.InvariantCulture), ToastKind.Success);
+        editor.Focus();
+    }
+
     private void LoadAnnotation()
     {
         var editor = Editor;
@@ -229,6 +321,159 @@ public partial class InboxPage : UserControl
             return null;
         }
         return (editor, editor.Selection);
+    }
+
+    // ---------------- AI result block (摘要 + 关键要点) annotation ----------------
+
+    private void LoadAnalysisAnnotation()
+    {
+        var editor = AnalysisEditor;
+        if (editor == null) return;
+        var article = Vm?.Selected?.Model;
+        _loadingAnalysisDocument = true;
+        try
+        {
+            if (article == null || (string.IsNullOrWhiteSpace(article.Summary) && article.KeyPoints.Count == 0))
+            {
+                editor.Document = RichTextService.BuildAnalysisDocument(null, null, null);
+                editor.IsEnabled = false;
+                SyncAnalysisFontSizeBox(0);
+                return;
+            }
+            editor.IsEnabled = true;
+            var doc = RichTextService.BuildAnalysisDocument(article.AnalysisXaml, article.Summary,
+                article.KeyPoints, article.AnalysisFontSize);
+            doc.SetResourceReference(TextElement.ForegroundProperty, "B.TextSecondary");
+            editor.Document = doc;
+            editor.CaretPosition = doc.ContentStart;
+            SyncAnalysisFontSizeBox(article.AnalysisFontSize);
+        }
+        finally
+        {
+            _loadingAnalysisDocument = false;
+        }
+    }
+
+    private void OnAnalysisTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loadingAnalysisDocument) return;
+        var article = Vm?.Selected?.Model;
+        if (article == null) return;
+        _analysisTarget = article;
+        _analysisTimer.Stop();
+        _analysisTimer.Start();
+    }
+
+    private void SaveAnalysisAnnotation()
+    {
+        _analysisTimer.Stop();
+        var article = _analysisTarget;
+        _analysisTarget = null;
+        if (article == null) return;
+        var editor = AnalysisEditor;
+        if (editor == null) return;
+        try
+        {
+            article.AnalysisXaml = RichTextService.ToXaml(editor.Document);
+            article.AnalysisFontSize = editor.Document.FontSize;
+            Vm?.State.MarkDirty("articles");
+        }
+        catch { }
+    }
+
+    private (RichTextBox editor, TextRange selection)? GetAnalysisSelection()
+    {
+        var editor = AnalysisEditor;
+        if (editor == null) return null;
+        if (editor.Selection.IsEmpty)
+        {
+            Vm?.Root.ShowToast("先在 AI 分析结果里选中文字，再使用标注工具", ToastKind.Info);
+            return null;
+        }
+        return (editor, editor.Selection);
+    }
+
+    private void ApplyToAnalysisSelection(DependencyProperty property, object? value)
+    {
+        if (GetAnalysisSelection() is not { } target) return;
+        target.selection.ApplyPropertyValue(property, value);
+        target.editor.Focus();
+    }
+
+    private void OnAnalysisApplyHighlight(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item) return;
+        var hex = item.Tag as string;
+        ApplyToAnalysisSelection(TextElement.BackgroundProperty,
+            string.IsNullOrWhiteSpace(hex) ? Brushes.Transparent : BrushFromHex(hex));
+    }
+
+    private void OnAnalysisApplyTextColor(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item) return;
+        var hex = item.Tag as string;
+        ApplyToAnalysisSelection(TextElement.ForegroundProperty,
+            string.IsNullOrWhiteSpace(hex) ? FindResource("B.TextSecondary") as Brush : BrushFromHex(hex));
+    }
+
+    private void OnAnalysisToggleBold(object sender, RoutedEventArgs e)
+    {
+        if (GetAnalysisSelection() is not { } target) return;
+        var current = target.selection.GetPropertyValue(TextElement.FontWeightProperty);
+        var isBold = current is FontWeight weight && weight == FontWeights.Bold;
+        target.selection.ApplyPropertyValue(TextElement.FontWeightProperty,
+            isBold ? FontWeights.Normal : FontWeights.Bold);
+        target.editor.Focus();
+    }
+
+    private void OnAnalysisClearFormatting(object sender, RoutedEventArgs e)
+    {
+        if (GetAnalysisSelection() is not { } target) return;
+        target.selection.ClearAllProperties();
+        target.editor.Focus();
+    }
+
+    private void OnAnalysisKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.B && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            OnAnalysisToggleBold(sender, new RoutedEventArgs());
+            e.Handled = true;
+        }
+        else if (e.Key == Key.H && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            ApplyToAnalysisSelection(TextElement.BackgroundProperty, BrushFromHex("#FFE96E"));
+            e.Handled = true;
+        }
+    }
+
+    private void OnAnalysisCopySelection(object sender, RoutedEventArgs e)
+    {
+        if (GetAnalysisSelection() is not { } target) return;
+        var text = target.selection.Text;
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            Clipboard.SetText(text.Trim());
+            Vm?.Root.ShowToast("已复制选中文字", ToastKind.Success);
+        }
+        catch (Exception ex)
+        {
+            Vm?.Root.ShowToast("复制失败：" + ex.Message, ToastKind.Error);
+        }
+        target.editor.Focus();
+    }
+
+    private void OnAnalysisReset(object sender, RoutedEventArgs e)
+    {
+        var article = Vm?.Selected?.Model;
+        if (article == null) return;
+        article.AnalysisXaml = "";
+        article.AnalysisFontSize = 0;
+        _analysisTarget = null;
+        Vm?.State.MarkDirty("articles");
+        LoadAnalysisAnnotation();
+        Vm?.Root.ShowToast("已恢复 AI 摘要与要点原文", ToastKind.Success);
     }
 
     private void ApplyToSelection(DependencyProperty property, object? value)

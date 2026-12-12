@@ -144,6 +144,20 @@ public sealed class DigestRecord : ObservableObject
 
     /// <summary>User-chosen base font size for the digest preview (0 = default).</summary>
     public double AnnotationFontSize { get; set; }
+
+    private bool _isStarred;
+    /// <summary>Favourited digests are kept and can be filtered in the history list (v1.4.0).</summary>
+    public bool IsStarred
+    {
+        get => _isStarred;
+        set
+        {
+            if (Set(ref _isStarred, value)) OnPropertyChanged(nameof(StarGlyph));
+        }
+    }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string StarGlyph => IsStarred ? "\uE735" : "\uE734";
 }
 
 /// <summary>Append-only operation log shown on the dashboard.</summary>

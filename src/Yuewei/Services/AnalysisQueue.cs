@@ -146,6 +146,9 @@ public sealed class AnalysisQueue : IDisposable
             var result = await _ai.AnalyzeArticleAsync(article, _cts.Token);
             article.Summary = result.Summary;
             article.KeyPoints = result.KeyPoints;
+            // new AI result: the old annotation overlay no longer matches the text
+            article.AnalysisXaml = "";
+            article.AnalysisFontSize = 0;
             article.Tags = result.Tags.Count > 0 ? result.Tags : article.KeywordsHit.Take(3).ToList();
             if (!string.IsNullOrWhiteSpace(result.Category)) article.Category = result.Category;
             article.Relevance = Math.Clamp(result.Relevance > 0 ? result.Relevance : article.Relevance, 1, 5);

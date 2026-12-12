@@ -57,6 +57,41 @@ public sealed class ReportsViewModel : ObservableObject
         ? "点击右上角「生成今日简报」"
         : $"{Selected.ArticleCount} 条当天发布 · {Selected.Model} · {Selected.CreatedAt:HH:mm} 生成";
 
+    // ---------------- favourites (v1.4.0) ----------------
+
+    private bool _starredOnly;
+
+    /// <summary>History list filter: only show favourited digests.</summary>
+    public bool StarredOnly
+    {
+        get => _starredOnly;
+        set
+        {
+            if (!Set(ref _starredOnly, value)) return;
+            Refresh();
+        }
+    }
+
+    public bool IsSelectedStarred => Selected?.IsStarred == true;
+
+    public void ToggleStar()
+    {
+        if (Selected == null) return;
+        Selected.IsStarred = !Selected.IsStarred;
+        State.MarkDirty("digests");
+        OnPropertyChanged(nameof(IsSelectedStarred));
+        _root.ShowToast(Selected.IsStarred ? "已收藏这篇简报" : "已取消收藏", ToastKind.Success);
+        if (StarredOnly && !Selected.IsStarred)
+        {
+            Refresh();
+            return;
+        }
+        // refresh the list so the star badge re-renders without losing the selection
+        var keep = Selected;
+        Refresh();
+        Selected = keep;
+    }
+
     public string Status
     {
         get => _status;
@@ -67,10 +102,13 @@ public sealed class ReportsViewModel : ObservableObject
 
     public void Refresh()
     {
-        Digests.ReplaceAll(State.Digests.OrderByDescending(d => d.Date));
+        Digests.ReplaceAll(State.Digests
+            .Where(d => !StarredOnly || d.IsStarred)
+            .OrderByDescending(d => d.Date));
         if (Selected == null || !Digests.Contains(Selected))
             Selected = Digests.FirstOrDefault();
         OnPropertyChanged(nameof(TodayCountText));
+        OnPropertyChanged(nameof(IsSelectedStarred));
     }
 
     private void LoadSourceItems()

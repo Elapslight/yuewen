@@ -473,6 +473,29 @@ public static class SelfTest
             digestBg.Color == Color.FromRgb(0xFF, 0xE9, 0x6E));
         Check("DigestRecord 默认无标注",
             new DigestRecord().AnnotationXaml == "" && Math.Abs(new DigestRecord().AnnotationFontSize) < 1e-9);
+
+        // ---- v1.4.0: AI 分析结果（摘要 + 要点）可标注 ----
+        var analysisDoc = RichTextService.BuildAnalysisDocument(null,
+            "这是一段 AI 摘要。", new[] { "要点一", "要点二" });
+        var analysisText = RichTextService.GetText(analysisDoc);
+        Check("AI 结果文档包含摘要与要点",
+            analysisText.Contains("这是一段 AI 摘要") && analysisText.Contains("要点一") && analysisText.Contains("要点二"));
+        var analysisRange = new TextRange(analysisDoc.ContentStart, analysisDoc.ContentEnd);
+        analysisRange.ApplyPropertyValue(TextElement.BackgroundProperty,
+            new SolidColorBrush(Color.FromRgb(0xFF, 0xE9, 0x6E)));
+        var analysisXaml = RichTextService.ToXaml(analysisDoc);
+        var analysisBack = RichTextService.BuildAnalysisDocument(analysisXaml, "忽略", Array.Empty<string>());
+        var analysisBackRange = new TextRange(analysisBack.ContentStart, analysisBack.ContentEnd);
+        Check("AI 结果标注可往返",
+            analysisBackRange.GetPropertyValue(TextElement.BackgroundProperty) is SolidColorBrush analysisBg &&
+            analysisBg.Color == Color.FromRgb(0xFF, 0xE9, 0x6E) &&
+            RichTextService.GetText(analysisBack).Contains("要点二"));
+        Check("Article 默认无 AI 结果标注",
+            new Article().AnalysisXaml == "" && Math.Abs(new Article().AnalysisFontSize) < 1e-9);
+        var starred = new DigestRecord();
+        starred.IsStarred = true;
+        Check("简报可收藏且图标随状态变化",
+            starred.IsStarred && starred.StarGlyph == "\uE735" && new DigestRecord().StarGlyph == "\uE734");
     }
 
     /// <summary>v1.2.0: the list-page date pre-filter only helps when list text really carries

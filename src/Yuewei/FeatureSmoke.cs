@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -75,7 +76,8 @@ public static class FeatureSmoke
 
             var page = FindVisual<InboxPage>(window);
             Check("信息流页面已加载", page != null);
-            var editor = page == null ? null : FindVisual<RichTextBox>(page);
+            var editor = page == null ? null
+                : FindVisual<RichTextBox>(page, r => (r.Tag as string) == "article-body");
             Check("正文使用富文本编辑器（可标注）", editor != null);
 
             if (page != null && editor != null && vm.Inbox.Selected != null)
@@ -151,7 +153,8 @@ public static class FeatureSmoke
                 await Settle(window, 900);
 
                 var page2 = FindVisual<InboxPage>(window);
-                var editor2 = page2 == null ? null : FindVisual<RichTextBox>(page2);
+                var editor2 = page2 == null ? null
+                    : FindVisual<RichTextBox>(page2, r => (r.Tag as string) == "article-body");
                 if (editor2 != null)
                 {
                     var document2 = editor2.Document;
@@ -167,6 +170,73 @@ public static class FeatureSmoke
                 else
                 {
                     Check("重新打开后标注保留", false, "未找到编辑器");
+                }
+
+                // ---------- v1.4.0: AI 分析结果（摘要 + 要点）可标注 ----------
+                var analyzed = vm.Inbox.Items.FirstOrDefault(x =>
+                    x.Model.Summary.Length > 0 && x.Model.KeyPoints.Count > 0);
+                Check("示例数据里有可标注的 AI 分析结果", analyzed != null);
+                if (analyzed != null)
+                {
+                    var analysisArticle = analyzed.Model;
+                    analysisArticle.AnalysisXaml = "";
+                    analysisArticle.AnalysisFontSize = 0;
+                    vm.Inbox.Selected = analyzed;
+                    await Settle(window, 900);
+
+                    var inboxPageA = FindVisual<InboxPage>(window);
+                    var analysisEditor = inboxPageA == null ? null
+                        : FindVisual<RichTextBox>(inboxPageA, r => (r.Tag as string) == "analysis-editor");
+                    Check("AI 分析结果使用富文本编辑器", analysisEditor != null);
+                    if (analysisEditor != null)
+                    {
+                        var docA = analysisEditor.Document;
+                        Check("AI 结果编辑器载入摘要与要点",
+                            RichTextService.GetText(docA).Contains("关键要点"), RichTextService.GetText(docA).Length + " 字");
+                        analysisEditor.Selection.Select(docA.ContentStart, docA.ContentEnd);
+                        Invoke(inboxPageA!, "OnAnalysisToggleBold", inboxPageA!, new RoutedEventArgs());
+                        Invoke(inboxPageA!, "OnAnalysisApplyHighlight", new MenuItem { Tag = "#FFE96E" },
+                            new RoutedEventArgs());
+                        await Settle(window, 350);
+
+                        var aw = analysisEditor.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                        Check("AI 要点加粗生效", aw is FontWeight aWeight && aWeight == FontWeights.Bold,
+                            aw?.ToString() ?? "null");
+                        var abg = analysisEditor.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                        Check("AI 要点高亮生效", abg is SolidColorBrush aBrush && aBrush.Color == accent,
+                            (abg as SolidColorBrush)?.Color.ToString() ?? "null");
+
+                        await Settle(window, 1100);
+                        Check("AI 结果标注自动保存", analysisArticle.AnalysisXaml.Length > 100,
+                            analysisArticle.AnalysisXaml.Length + " 字符");
+
+                        vm.Navigate("dashboard");
+                        await Settle(window, 400);
+                        vm.Navigate("inbox");
+                        await Settle(window, 500);
+                        vm.Inbox.Selected = vm.Inbox.Items.FirstOrDefault(x => x.Model.Id == analysisArticle.Id);
+                        await Settle(window, 900);
+                        var inboxPageA2 = FindVisual<InboxPage>(window);
+                        var analysisEditor2 = inboxPageA2 == null ? null
+                            : FindVisual<RichTextBox>(inboxPageA2, r => (r.Tag as string) == "analysis-editor");
+                        if (analysisEditor2 != null)
+                        {
+                            var docA2 = analysisEditor2.Document;
+                            analysisEditor2.Selection.Select(docA2.ContentStart, docA2.ContentEnd);
+                            var aw2 = analysisEditor2.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                            var abg2 = analysisEditor2.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                            Check("重新打开后 AI 结果加粗保留",
+                                aw2 is FontWeight aWeight2 && aWeight2 == FontWeights.Bold, aw2?.ToString() ?? "null");
+                            Check("重新打开后 AI 结果高亮保留",
+                                abg2 is SolidColorBrush aBrush2 && aBrush2.Color == accent,
+                                (abg2 as SolidColorBrush)?.Color.ToString() ?? "null");
+                        }
+
+                        // cleanup: AI annotation is smoke-only
+                        analysisArticle.AnalysisXaml = "";
+                        analysisArticle.AnalysisFontSize = 0;
+                        vm.State.MarkDirty("articles");
+                    }
                 }
 
                 // ---------- settings: API key plaintext / keyword entry ----------
@@ -428,6 +498,80 @@ public static class FeatureSmoke
                     {
                         smokeDigest.AnnotationXaml = "";
                         smokeDigest.AnnotationFontSize = 0;
+                        vm.State.MarkDirty("digests");
+                    }
+                }
+
+                // ---------- v1.4.0: 简报收藏 + 简报正文滚动 ----------
+                vm.Reports.Refresh();
+                await Settle(window, 400);
+                var starTarget = vm.Reports.Selected ?? vm.Reports.Digests.FirstOrDefault();
+                Check("简报列表非空（可收藏）", starTarget != null);
+                if (starTarget != null)
+                {
+                    vm.Reports.Selected = starTarget;
+                    await Settle(window, 300);
+                    vm.Reports.ToggleStar();
+                    Check("可以收藏简报", starTarget.IsStarred && vm.Reports.IsSelectedStarred,
+                        starTarget.IsStarred.ToString());
+
+                    vm.Reports.StarredOnly = true;
+                    await Settle(window, 350);
+                    Check("只看收藏筛选生效",
+                        vm.Reports.Digests.Count > 0 && vm.Reports.Digests.All(d => d.IsStarred),
+                        vm.Reports.Digests.Count + " 篇被收藏");
+                    vm.Reports.StarredOnly = false;
+                    vm.Reports.Selected = starTarget;
+                    await Settle(window, 300);
+                    vm.Reports.ToggleStar();
+                    Check("可以取消收藏", !starTarget.IsStarred);
+                    vm.State.MarkDirty("digests");
+                }
+
+                // 长简报时正文滚动区域与滚轮滚动
+                var scrollDigest = vm.Reports.Selected ?? vm.Reports.Digests.FirstOrDefault();
+                if (scrollDigest != null)
+                {
+                    var originalMarkdown = scrollDigest.Markdown;
+                    var originalXaml = scrollDigest.AnnotationXaml;
+                    try
+                    {
+                        scrollDigest.AnnotationXaml = "";
+                        scrollDigest.Markdown = string.Join("\n\n",
+                            Enumerable.Repeat("这是一段用于验证滚轮滚动的较长简报文字。", 60));
+                        vm.Navigate("dashboard");
+                        await Settle(window, 400);
+                        vm.Navigate("reports");
+                        await Settle(window, 900);
+                        vm.Reports.Selected = null;
+                        await Settle(window, 250);
+                        vm.Reports.Selected = scrollDigest;
+                        await Settle(window, 800);
+
+                        var reportsPage3 = FindVisual<ReportsPage>(window);
+                        var editor3 = reportsPage3 == null ? null : FindVisual<RichTextBox>(reportsPage3);
+                        var scroller = editor3 == null ? null : FindVisual<ScrollViewer>(editor3);
+                        Check("长简报时正文有滚动区域",
+                            scroller != null && scroller.ScrollableHeight > 10,
+                            scroller == null ? "未找到 ScrollViewer" : $"scrollable={scroller.ScrollableHeight:0}px");
+                        if (scroller != null)
+                        {
+                            scroller.ScrollToTop();
+                            await Settle(window, 200);
+                            var offsetBefore = scroller.VerticalOffset;
+                            scroller.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -240)
+                            {
+                                RoutedEvent = UIElement.MouseWheelEvent
+                            });
+                            await Settle(window, 300);
+                            Check("简报正文可用滚轮滚动", scroller.VerticalOffset > offsetBefore,
+                                $"offset {offsetBefore:0}→{scroller.VerticalOffset:0}");
+                        }
+                    }
+                    finally
+                    {
+                        scrollDigest.Markdown = originalMarkdown;
+                        scrollDigest.AnnotationXaml = originalXaml;
                         vm.State.MarkDirty("digests");
                     }
                 }

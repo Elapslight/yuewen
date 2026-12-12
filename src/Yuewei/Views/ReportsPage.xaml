@@ -21,8 +21,16 @@
                         </Grid.RowDefinitions>
 
                         <StackPanel Grid.Row="0" Margin="16,14,16,8">
-                            <TextBlock Text="简报历史" Style="{StaticResource T.Overline}" />
-                            <TextBlock Text="{Binding TodayCountText}" Style="{StaticResource T.Caption}" Margin="0,4,0,0" />
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="简报历史" Style="{StaticResource T.Overline}" />
+                                    <TextBlock Text="{Binding TodayCountText}" Style="{StaticResource T.Caption}" Margin="0,4,0,0" />
+                                </StackPanel>
+                                <CheckBox Style="{StaticResource Chk}" Content="只看收藏"
+                                          IsChecked="{Binding StarredOnly, Mode=TwoWay}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          ToolTip="只显示已收藏的简报" />
+                            </Grid>
                         </StackPanel>
 
                         <ListBox Grid.Row="1" ItemsSource="{Binding Digests}" Style="{StaticResource CleanList}"
@@ -40,13 +48,20 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Date}" FontSize="12.5" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource B.Text}" />
-                                            <TextBlock Style="{StaticResource T.Caption}" Margin="0,3,0,0">
-                                                <Run Text="{Binding ArticleCount, Mode=OneWay}" /><Run Text=" 条 · " /><Run Text="{Binding Model, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </StackPanel>
+                                        <Grid>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Date}" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource B.Text}" />
+                                                <TextBlock Style="{StaticResource T.Caption}" Margin="0,3,0,0">
+                                                    <Run Text="{Binding ArticleCount, Mode=OneWay}" /><Run Text=" 条 · " /><Run Text="{Binding Model, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <TextBlock Text="&#xE735;" FontFamily="{StaticResource F.Icon}" FontSize="11"
+                                                       Foreground="{DynamicResource B.Warning}"
+                                                       HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,4,0"
+                                                       ToolTip="已收藏"
+                                                       Visibility="{Binding IsStarred, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -61,7 +76,7 @@
             </ctl:SplitPane.LeftContent>
 
             <ctl:SplitPane.RightContent>
-                <Border Style="{StaticResource Card}" Margin="2,0,0,0">
+                <Border Style="{StaticResource Card}" Margin="2,0,0,0" PreviewMouseWheel="OnWheelScroll">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -69,18 +84,30 @@
                         </Grid.RowDefinitions>
 
                         <Grid Grid.Row="0" Margin="22,16,16,10">
-                            <StackPanel>
-                                <TextBlock Text="{Binding DigestTitle}" Style="{StaticResource T.H1}" FontSize="19" />
-                                <TextBlock Text="{Binding DigestMeta}" Style="{StaticResource T.Caption}" Margin="0,4,0,0" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0">
+                                <TextBlock Text="{Binding DigestTitle}" Style="{StaticResource T.H1}" FontSize="19"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding DigestMeta}" Style="{StaticResource T.Caption}" Margin="0,4,0,0"
+                                           TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <WrapPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right"
+                                       Margin="0,8,0,0">
                                 <Button Style="{StaticResource BtnSecondary}" Content="复制 Markdown" Click="OnCopyMd" Height="32" />
                                 <Button Style="{StaticResource BtnGhost}" Content="复制纯文本" Click="OnCopyPlain" Height="32" Margin="4,0,0,0" />
                                 <Button Style="{StaticResource BtnGhost}" Content="导出 .md" Click="OnExport" Height="32" Margin="2,0,0,0" />
+                                <Button Style="{StaticResource BtnIcon}" Click="OnToggleStar" ToolTip="收藏 / 取消收藏"
+                                        AutomationProperties.Name="收藏简报" Margin="2,0,0,0">
+                                    <TextBlock Text="{Binding Selected.StarGlyph}" FontFamily="{StaticResource F.Icon}"
+                                               FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Button>
                                 <Button Style="{StaticResource BtnGhost}" Content="&#xE74D;" FontFamily="{StaticResource F.Icon}"
-                                        FontSize="12" Click="OnDelete" Height="32" Width="32" Margin="2,0,0,0" ToolTip="删除简报" />
+                                        FontSize="12" Padding="0" Click="OnDelete" Height="32" Width="32" Margin="2,0,0,0" ToolTip="删除简报" />
                                 <Button Style="{StaticResource BtnPrimary}" Content="生成今日简报" Click="OnGenerate" Height="32" Margin="8,0,0,0" />
-                            </StackPanel>
+                            </WrapPanel>
                         </Grid>
 
                         <Border Grid.Row="1" Height="1" Background="{DynamicResource B.Border}" VerticalAlignment="Top" Margin="22,0,22,0" />

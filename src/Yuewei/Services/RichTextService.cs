@@ -41,6 +41,50 @@ public static class RichTextService
         return doc;
     }
 
+    /// <summary>Document for the AI result block (摘要 + 关键要点) so the user can highlight /
+    /// colour / bold / resize it just like the body. Prefers the saved annotation XAML; falls
+    /// back to rebuilding from the current AI fields (which are never modified).</summary>
+    public static FlowDocument BuildAnalysisDocument(string? xaml, string? summary,
+        IReadOnlyList<string>? points, double fontSize = DefaultFontSize)
+    {
+        var doc = new FlowDocument
+        {
+            PagePadding = new Thickness(0),
+            FontFamily = UiFont,
+            FontSize = EffectiveFontSize(fontSize),
+            LineHeight = 24
+        };
+        if (!string.IsNullOrWhiteSpace(xaml) && TryLoad(doc, xaml)) return doc;
+
+        doc.Blocks.Clear();
+        if (!string.IsNullOrWhiteSpace(summary))
+        {
+            doc.Blocks.Add(new Paragraph(new Run(summary.Trim()))
+            {
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+        }
+        if (points is { Count: > 0 })
+        {
+            doc.Blocks.Add(new Paragraph(new Run("关键要点"))
+            {
+                Margin = new Thickness(0, 0, 0, 4),
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 12.5
+            });
+            var index = 1;
+            foreach (var point in points)
+            {
+                if (string.IsNullOrWhiteSpace(point)) continue;
+                doc.Blocks.Add(new Paragraph(new Run($"{index++}. {point.Trim()}"))
+                {
+                    Margin = new Thickness(0, 1, 0, 1)
+                });
+            }
+        }
+        return doc;
+    }
+
     public static void FillPlain(FlowDocument doc, string? plainText)
     {
         doc.Blocks.Clear();

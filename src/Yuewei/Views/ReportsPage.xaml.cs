@@ -71,6 +71,32 @@ public partial class ReportsPage : UserControl
         if (IsLoaded) LoadDocument();
     });
 
+    /// <summary>Wheel over the header / toolbar / margins scrolls the digest text too — v1.3.0
+    /// users reported the wheel "doing nothing" when the pointer was not exactly over the text.</summary>
+    private void OnWheelScroll(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled) return;
+        var editor = Editor;
+        if (editor == null) return;
+        if (e.OriginalSource is DependencyObject src && IsWithin(src, editor)) return; // editor scrolls itself
+        var scroller = FindChild<ScrollViewer>(editor);
+        if (scroller == null || scroller.ScrollableHeight <= 0) return;
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset - e.Delta * 0.7);
+        e.Handled = true;
+    }
+
+    private static bool IsWithin(DependencyObject? node, DependencyObject root)
+    {
+        while (node != null)
+        {
+            if (ReferenceEquals(node, root)) return true;
+            node = node is System.Windows.Media.Visual visual
+                ? System.Windows.Media.VisualTreeHelper.GetParent(visual)
+                : System.Windows.LogicalTreeHelper.GetParent(node);
+        }
+        return false;
+    }
+
     // ---------------- editor access ----------------
 
     private RichTextBox? Editor
@@ -369,6 +395,8 @@ public partial class ReportsPage : UserControl
     }
 
     private void OnCopyMd(object sender, RoutedEventArgs e) => Vm?.CopyMarkdown();
+
+    private void OnToggleStar(object sender, RoutedEventArgs e) => Vm?.ToggleStar();
 
     private void OnCopyPlain(object sender, RoutedEventArgs e) => Vm?.CopyToClipboardAsPlain();
 

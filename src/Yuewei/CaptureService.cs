@@ -47,8 +47,9 @@ public static class CaptureService
                 await Task.Delay(650);
                 if (key == "inbox" && vm.Inbox.Items.Count > 0)
                 {
-                    // show the master-detail layout with a selected article
-                    vm.Inbox.Selected = vm.Inbox.Items[0];
+                    // show the master-detail layout with an *analysed* article, so the docs
+                    // screenshot also shows the AI result annotation block
+                    vm.Inbox.Selected = DemoArticle(vm) ?? vm.Inbox.Items[0];
                     await Task.Delay(400);
                 }
                 Capture(window, Path.Combine(outDir, key + ".png"));
@@ -70,7 +71,7 @@ public static class CaptureService
 
             // ---- 模块化布局：阅读模式 / 专注模式 ----
             vm.Navigate("inbox");
-            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
+            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = DemoArticle(vm) ?? vm.Inbox.Items[0];
             await Task.Delay(500);
             vm.Inbox.IsDetailOnly = true;
             await Task.Delay(500);
@@ -83,7 +84,7 @@ public static class CaptureService
             Capture(window, Path.Combine(outDir, "focus-dashboard.png"));
 
             vm.Navigate("inbox");
-            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
+            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = DemoArticle(vm) ?? vm.Inbox.Items[0];
             await Task.Delay(600);
             Capture(window, Path.Combine(outDir, "focus-inbox.png"));
 
@@ -97,7 +98,7 @@ public static class CaptureService
             vm.Navigate("dashboard");
             await Task.Delay(400);
             vm.Navigate("inbox");
-            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = vm.Inbox.Items[0];
+            if (vm.Inbox.Items.Count > 0) vm.Inbox.Selected = DemoArticle(vm) ?? vm.Inbox.Items[0];
             await Task.Delay(900);
             Capture(window, Path.Combine(outDir, "annotate.png"));
 
@@ -164,11 +165,17 @@ public static class CaptureService
         return null;
     }
 
-    /// <summary>Annotates the first demo article so the docs screenshot shows the Word-like tools.</summary>
+    /// <summary>The article used for docs screenshots: an analysed one, so the AI result block is visible.</summary>
+    private static ArticleView? DemoArticle(MainViewModel vm) =>
+        vm.Inbox.Items.FirstOrDefault(x => x.Model.AnalysisState == Models.AnalysisState.Done)
+        ?? vm.Inbox.Items.FirstOrDefault();
+
+    /// <summary>Annotates the demo article so the docs screenshot shows the Word-like tools.</summary>
     private static void ApplyDemoAnnotation(MainViewModel vm)
     {
-        if (vm.Inbox.Items.Count == 0) return;
-        var article = vm.Inbox.Items[0].Model;
+        var view = DemoArticle(vm);
+        if (view == null) return;
+        var article = view.Model;
         var doc = Services.RichTextService.BuildDocument(null, article.Content, 15);
         var length = Services.RichTextService.GetText(doc).Length;
         if (length > 18)
@@ -181,6 +188,21 @@ public static class CaptureService
         }
         article.AnnotationXaml = Services.RichTextService.ToXaml(doc);
         article.AnnotationFontSize = 15;
+
+        // v1.4.0: show that the AI result block is annotatable too
+        var analysis = Services.RichTextService.BuildAnalysisDocument(null, article.Summary,
+            article.KeyPoints, 13.5);
+        var analysisText = Services.RichTextService.GetText(analysis);
+        if (analysisText.Length > 10)
+        {
+            var end = analysis.ContentStart.GetPositionAtOffset(Math.Min(36, analysisText.Length))
+                      ?? analysis.ContentEnd;
+            var range = new TextRange(analysis.ContentStart, end);
+            range.ApplyPropertyValue(TextElement.BackgroundProperty,
+                new SolidColorBrush((Color)ColorConverter.ConvertFromString("#A8E6A1")));
+            range.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.SemiBold);
+            article.AnalysisXaml = Services.RichTextService.ToXaml(analysis);
+        }
         vm.State.MarkDirty("articles");
     }
 

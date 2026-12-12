@@ -73,6 +73,14 @@ public sealed class Article : ObservableObject
     /// Per-selection sizes are stored inline in <see cref="AnnotationXaml"/>.</summary>
     public double AnnotationFontSize { get; set; }
 
+    /// <summary>Annotations (highlight / colour / bold / size) on the AI result block
+    /// (摘要 + 关键要点), stored as FlowDocument XAML. Reset when the article is re-analysed.
+    /// The AI fields themselves are never modified.</summary>
+    public string AnalysisXaml { get; set; } = "";
+
+    /// <summary>User-chosen base font size for the AI result block (0 = default 13.5).</summary>
+    public double AnalysisFontSize { get; set; }
+
     public AnalysisState AnalysisState { get; set; }
     public string Summary { get; set; } = "";
     public List<string> KeyPoints { get; set; } = new();

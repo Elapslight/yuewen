@@ -48,6 +48,8 @@ public sealed class ArticleView : ObservableObject
     public List<string> TopPoints => Model.KeyPoints.Take(3).ToList();
     public List<string> KeyPoints => Model.KeyPoints;
     public bool HasKeyPoints => Model.KeyPoints.Count > 0;
+    /// <summary>True when there is an AI result block to annotate (summary and/or key points).</summary>
+    public bool HasAnalysis => HasSummary || HasKeyPoints;
     public string TagsText => string.Join(" · ", Model.Tags.Take(4));
     public bool HasTags => Model.Tags.Count > 0;
     public string KeywordsText => string.Join(" · ", Model.KeywordsHit.Take(5));
