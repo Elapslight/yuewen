@@ -141,7 +141,7 @@ public static class CaptureService
     {
         if (vm.Inbox.Items.Count == 0) return;
         var article = vm.Inbox.Items[0].Model;
-        var doc = Services.RichTextService.BuildDocument(null, article.Content);
+        var doc = Services.RichTextService.BuildDocument(null, article.Content, 15);
         var length = Services.RichTextService.GetText(doc).Length;
         if (length > 18)
         {
@@ -152,6 +152,7 @@ public static class CaptureService
             range.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.Bold);
         }
         article.AnnotationXaml = Services.RichTextService.ToXaml(doc);
+        article.AnnotationFontSize = 15;
         vm.State.MarkDirty("articles");
     }
 

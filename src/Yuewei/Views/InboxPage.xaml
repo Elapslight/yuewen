@@ -229,22 +229,27 @@
                             </Grid.RowDefinitions>
 
                             <Grid Grid.Row="0" Margin="0,2,0,6">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="正文" Style="{StaticResource T.Overline}" VerticalAlignment="Center" />
-                                    <TextBlock Text="· 选中文字后可提取、高亮、换色、加粗" Style="{StaticResource T.Caption}"
-                                               Margin="6,0,0,0" VerticalAlignment="Center" />
-                                </StackPanel>
-                                <TextBlock Text="标注只保存在本机" Style="{StaticResource T.Caption}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="正文" Style="{StaticResource T.Overline}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="· 选中文字后可提取、高亮、换色、加粗、调字号" Style="{StaticResource T.Caption}"
+                                           Margin="6,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="2" Text="标注只保存在本机" Style="{StaticResource T.Caption}"
+                                           VerticalAlignment="Center" />
                             </Grid>
 
                             <Border Grid.Row="1" Background="{DynamicResource B.BgSoft}" CornerRadius="8" Padding="6,4" Margin="0,0,0,6">
-                                <StackPanel Orientation="Horizontal">
+                                <!-- WrapPanel: the split pane can get narrow, so the tools wrap instead of being clipped -->
+                                <WrapPanel Orientation="Horizontal">
                                     <Button Style="{StaticResource BtnGhost}" Content="提取" Height="26" Padding="8,0" FontSize="11.5"
                                             Click="OnExtractSelection" ToolTip="把选中文字加入本条摘录，并复制到剪贴板" />
                                     <Button Style="{StaticResource BtnGhost}" Content="复制" Height="26" Padding="8,0" FontSize="11.5"
                                             Click="OnCopySelection" ToolTip="复制选中文字" />
-                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
                                     <Button Style="{StaticResource BtnGhost}" Content="高亮" Height="26" Padding="8,0" FontSize="11.5"
                                             Click="OnOpenFormatMenu" ToolTip="高亮选中文字（可选颜色）">
                                         <Button.ContextMenu>
@@ -271,14 +276,33 @@
                                             </ContextMenu>
                                         </Button.ContextMenu>
                                     </Button>
-                                    <Button Style="{StaticResource BtnGhost}" Content="B" FontWeight="Bold" Height="26" Width="28"
-                                            FontSize="12" Click="OnToggleBold" ToolTip="加粗选中文字（Ctrl+B）" />
+                                    <!-- Padding=0: the BtnGhost default padding (12,6) used to clip the "B" glyph in a 28px button -->
+                                    <Button Style="{StaticResource BtnGhost}" Content="B" FontWeight="Bold" Height="26" Width="30"
+                                            Padding="0" FontSize="12.5" Click="OnToggleBold"
+                                            ToolTip="加粗选中文字（Ctrl+B）" VerticalAlignment="Center" />
                                     <Button Style="{StaticResource BtnGhost}" Content="清除格式" Height="26" Padding="8,0" FontSize="11.5"
                                             Click="OnClearFormatting" ToolTip="清除选中文字的格式" />
-                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
+                                    <TextBlock Text="字号" Style="{StaticResource T.Caption}" Margin="0,0,4,0"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Style="{StaticResource InputCombo}" Width="86" Height="26" FontSize="11.5"
+                                              Tag="annotation-fontsize" VerticalAlignment="Center"
+                                              SelectionChanged="OnFontSizeChanged"
+                                              ToolTip="选中文字时只改选中部分的字号；未选中文字时调整全文正文字号（会记住）">
+                                        <ComboBoxItem Content="12" Tag="12" />
+                                        <ComboBoxItem Content="13.5" Tag="13.5" />
+                                        <ComboBoxItem Content="15" Tag="15" />
+                                        <ComboBoxItem Content="17" Tag="17" />
+                                        <ComboBoxItem Content="19.5" Tag="19.5" />
+                                        <ComboBoxItem Content="22" Tag="22" />
+                                        <ComboBoxItem Content="26" Tag="26" />
+                                    </ComboBox>
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
                                     <Button Style="{StaticResource BtnGhost}" Content="还原原文" Height="26" Padding="8,0" FontSize="11.5"
-                                            Click="OnResetAnnotations" ToolTip="清除本条全部标注，恢复抓取到的原始正文" />
-                                </StackPanel>
+                                            Click="OnResetAnnotations" ToolTip="清除本条全部标注与字号，恢复抓取到的原始正文" />
+                                </WrapPanel>
                             </Border>
 
                             <Border Grid.Row="2" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}"

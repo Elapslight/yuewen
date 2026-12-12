@@ -69,6 +69,10 @@ public sealed class Article : ObservableObject
     /// in Content is never overwritten, so AI analysis and re-rendering stay reproducible.</summary>
     public string AnnotationXaml { get; set; } = "";
 
+    /// <summary>User-chosen base font size for the annotation layer (0 = default 13.5).
+    /// Per-selection sizes are stored inline in <see cref="AnnotationXaml"/>.</summary>
+    public double AnnotationFontSize { get; set; }
+
     public AnalysisState AnalysisState { get; set; }
     public string Summary { get; set; } = "";
     public List<string> KeyPoints { get; set; } = new();

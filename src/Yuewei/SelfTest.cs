@@ -428,6 +428,25 @@ public static class SelfTest
         Check("损坏的 XAML 回退到纯文本", RichTextService.GetText(lost).Contains("兜底正文"));
         Check("空正文有占位提示",
             RichTextService.GetText(RichTextService.BuildDocument(null, "")).Contains("没有抓取到正文"));
+
+        // ---- body font size (v1.1.1) ----
+        Check("默认正文字号 13.5", Math.Abs(RichTextService.BuildDocument(null, "字号").FontSize - 13.5) < 1e-9);
+        Check("正文可指定字号", Math.Abs(RichTextService.BuildDocument(null, "字号", 18).FontSize - 18) < 1e-9);
+        Check("字号超出范围会夹紧",
+            Math.Abs(RichTextService.BuildDocument(null, "字号", 99).FontSize - RichTextService.MaxFontSize) < 1e-9 &&
+            Math.Abs(RichTextService.BuildDocument(null, "字号", 1).FontSize - RichTextService.MinFontSize) < 1e-9);
+        Check("字号 0 视为默认值", Math.Abs(RichTextService.EffectiveFontSize(0) - 13.5) < 1e-9);
+
+        var sizedDoc = RichTextService.BuildDocument(null, "局部字号测试", 15);
+        var sizedRange = new TextRange(sizedDoc.ContentStart, sizedDoc.ContentEnd);
+        sizedRange.ApplyPropertyValue(TextElement.FontSizeProperty, 21.0);
+        var sizedXaml = RichTextService.ToXaml(sizedDoc);
+        var sizedBack = RichTextService.BuildDocument(sizedXaml, "", 15);
+        var sizedBackRange = new TextRange(sizedBack.ContentStart, sizedBack.ContentEnd);
+        var backSize = sizedBackRange.GetPropertyValue(TextElement.FontSizeProperty);
+        Check("局部字号随注解 XAML 往返",
+            backSize is double back && Math.Abs(back - 21) < 0.01, backSize?.ToString() ?? "null");
+        Check("文章字号字段默认 0", Math.Abs(new Article().AnnotationFontSize) < 1e-9);
     }
 
     private static void TestSerialization()

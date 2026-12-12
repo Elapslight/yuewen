@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -17,7 +18,9 @@ public partial class InboxPage : UserControl
     private readonly DispatcherTimer _annotationTimer;
     private Article? _annotationTarget;
     private bool _loadingDocument;
+    private bool _syncingFontSize;
     private RichTextBox? _editor;
+    private ComboBox? _fontSizeBox;
 
     public InboxPage()
     {
@@ -71,17 +74,94 @@ public partial class InboxPage : UserControl
         }
     }
 
-    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
+    private static T? FindChild<T>(DependencyObject root, Func<T, bool>? predicate = null)
+        where T : DependencyObject
     {
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) return match;
-            var nested = FindChild<T>(child);
+            if (child is T match && (predicate == null || predicate(match))) return match;
+            var nested = FindChild(child, predicate);
             if (nested != null) return nested;
         }
         return null;
+    }
+
+    private static bool TrySizeFromItem(object? item, out double size)
+    {
+        size = 0;
+        var tag = (item as ComboBoxItem)?.Tag as string;
+        return double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out size);
+    }
+
+    // ---------------- font size ----------------
+
+    private ComboBox? FontSizeBox
+    {
+        get
+        {
+            if (_fontSizeBox is { IsLoaded: true }) return _fontSizeBox;
+            _fontSizeBox = FindChild<ComboBox>(this, c => (c.Tag as string) == "annotation-fontsize");
+            return _fontSizeBox;
+        }
+    }
+
+    /// <summary>Show the article's saved body size (or the default) in the toolbar picker.</summary>
+    private void SyncFontSizeBox(double saved)
+    {
+        var box = FontSizeBox;
+        if (box == null) return;
+        var target = RichTextService.EffectiveFontSize(saved);
+        _syncingFontSize = true;
+        try
+        {
+            ComboBoxItem? best = null;
+            var bestDelta = double.MaxValue;
+            foreach (var item in box.Items.OfType<ComboBoxItem>())
+            {
+                if (!TrySizeFromItem(item, out var value)) continue;
+                var delta = Math.Abs(value - target);
+                if (delta < bestDelta)
+                {
+                    bestDelta = delta;
+                    best = item;
+                }
+            }
+            box.SelectedItem = best;
+        }
+        finally
+        {
+            _syncingFontSize = false;
+        }
+    }
+
+    private void OnFontSizeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_syncingFontSize) return;
+        if (sender is not ComboBox box || !TrySizeFromItem(box.SelectedItem, out var size)) return;
+        var article = Vm?.Selected?.Model;
+        var editor = Editor;
+        if (article == null || editor == null) return;
+
+        // 有选区 → 只改选中文字；无选区 → 改全文正文基准字号（并让所有文字立即跟随）
+        if (!editor.Selection.IsEmpty)
+        {
+            editor.Selection.ApplyPropertyValue(TextElement.FontSizeProperty, size);
+            editor.Focus();
+            return;
+        }
+
+        var doc = editor.Document;
+        var all = new TextRange(doc.ContentStart, doc.ContentEnd);
+        all.ApplyPropertyValue(TextElement.FontSizeProperty, size);
+        doc.FontSize = size;
+        article.AnnotationFontSize = size;
+        _annotationTarget = article;
+        SaveAnnotation();
+        Vm?.State.MarkDirty("articles");
+        Vm?.Root.ShowToast("全文正文字号：" + size.ToString("0.#", CultureInfo.InvariantCulture), ToastKind.Success);
+        editor.Focus();
     }
 
     private void LoadAnnotation()
@@ -96,13 +176,15 @@ public partial class InboxPage : UserControl
             {
                 editor.Document = RichTextService.BuildDocument(null, null);
                 editor.IsEnabled = false;
+                SyncFontSizeBox(0);
                 return;
             }
             editor.IsEnabled = true;
-            var doc = RichTextService.BuildDocument(article.AnnotationXaml, article.Content);
+            var doc = RichTextService.BuildDocument(article.AnnotationXaml, article.Content, article.AnnotationFontSize);
             doc.SetResourceReference(TextElement.ForegroundProperty, "B.TextSecondary");
             editor.Document = doc;
             editor.CaretPosition = doc.ContentStart;
+            SyncFontSizeBox(article.AnnotationFontSize);
         }
         finally
         {
@@ -260,6 +342,7 @@ public partial class InboxPage : UserControl
         if (MainViewModel.Ask("清除这条信息的全部标注，恢复抓取到的原始正文？", "还原原文",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         article.AnnotationXaml = "";
+        article.AnnotationFontSize = 0;
         _annotationTarget = null;
         Vm?.State.MarkDirty("articles");
         LoadAnnotation();

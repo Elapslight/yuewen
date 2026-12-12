@@ -10,7 +10,7 @@ public sealed class AboutViewModel : ObservableObject
 
     public AppState App => _root.State;
     public string Author => "Elapslight";
-    public string Version => "1.1.0";
+    public string Version => "1.1.1";
     public string BuildDate => "2026-12";
     public string DataDir => _root.State.Store.Root;
     public string Motto => "见微知著，览要知时。";
@@ -27,6 +27,8 @@ public sealed class AboutViewModel : ObservableObject
         · 每日定时抓取，错过自动补跑；支持开机自启
         · 手动粘贴文本即时提炼；每日简报 Markdown 预览与导出
         · 模块化布局：专注模式占满窗口、可拖动分栏调整比例、详情/结果可进入阅读模式
+        · 正文类 Word 标注：高亮、字色、加粗、字号、提取摘录，标注只保存在本机
+        · 关闭窗口可收进系统托盘，后台继续抓取
         · 一键导出/导入数据包，整个文件夹拷走即可迁移
         """;
 

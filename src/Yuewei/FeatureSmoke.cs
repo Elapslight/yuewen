@@ -60,10 +60,11 @@ public static class FeatureSmoke
             {
                 var first = vm.Inbox.Selected.Model;
                 testArticleId = first.Id;
-                if (first.AnnotationXaml.Length > 0 || first.Note.Length > 0)
+                if (first.AnnotationXaml.Length > 0 || first.Note.Length > 0 || first.AnnotationFontSize > 0)
                 {
                     first.AnnotationXaml = "";
                     first.Note = "";
+                    first.AnnotationFontSize = 0;
                     vm.State.MarkDirty("articles");
                     vm.Inbox.Selected = null;
                     await Settle(window, 300);
@@ -105,6 +106,32 @@ public static class FeatureSmoke
                 Check("标注自动保存到数据模型", article.AnnotationXaml.Length > 100,
                     article.AnnotationXaml.Length + " 字符（防抖写入）");
 
+                // ---- 字号（v1.1.1）：选中改局部，未选中改全文并记住 ----
+                var sizeBox = FindVisual<ComboBox>(page, c => (c.Tag as string) == "annotation-fontsize");
+                Check("工具栏提供字号选择", sizeBox != null);
+                if (sizeBox != null)
+                {
+                    var pick17 = sizeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == "17");
+                    sizeBox.SelectedItem = pick17;
+                    await Settle(window, 250);
+                    var size = editor.Selection.GetPropertyValue(TextElement.FontSizeProperty);
+                    Check("选中文字可改字号", size is double s && Math.Abs(s - 17) < 0.01, size?.ToString() ?? "null");
+
+                    // collapse the caret: the next pick applies to the whole body
+                    editor.Selection.Select(document.ContentStart, document.ContentStart);
+                    var pick20 = sizeBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string) == "19.5");
+                    sizeBox.SelectedItem = pick20;
+                    await Settle(window, 300);
+                    Check("未选中时调整全文正文字号",
+                        Math.Abs(editor.Document.FontSize - 19.5) < 0.01 &&
+                        Math.Abs(article.AnnotationFontSize - 19.5) < 0.01,
+                        editor.Document.FontSize.ToString("0.#") + " / 字段 " + article.AnnotationFontSize.ToString("0.#"));
+                    editor.Selection.Select(document.ContentStart, document.ContentEnd);
+                    var fullSize = editor.Selection.GetPropertyValue(TextElement.FontSizeProperty);
+                    Check("全文文字实际跟随字号", fullSize is double fs && Math.Abs(fs - 19.5) < 0.01, fullSize?.ToString() ?? "null");
+                    await Settle(window, 300);
+                }
+
                 // 提取选中 → 摘录
                 editor.Selection.Select(document.ContentStart, document.ContentEnd);
                 Invoke(page, "OnExtractSelection", page, new RoutedEventArgs());
@@ -134,6 +161,8 @@ public static class FeatureSmoke
                     Check("重新打开后加粗保留", weight2 is FontWeight w2 && w2 == FontWeights.Bold, weight2?.ToString() ?? "null");
                     Check("重新打开后高亮保留", bg2 is SolidColorBrush b2 && b2.Color == accent,
                         (bg2 as SolidColorBrush)?.Color.ToString() ?? "null");
+                    Check("重新打开后字号保留", Math.Abs(editor2.Document.FontSize - 19.5) < 0.01,
+                        editor2.Document.FontSize.ToString("0.#"));
                 }
                 else
                 {
@@ -180,6 +209,7 @@ public static class FeatureSmoke
                     {
                         victim.AnnotationXaml = "";
                         victim.Note = "";
+                        victim.AnnotationFontSize = 0;
                         vm.State.MarkDirty("articles");
                         vm.State.SaveAllNow();
                     }
@@ -211,15 +241,16 @@ public static class FeatureSmoke
         info?.Invoke(target, args);
     }
 
-    private static T? FindVisual<T>(DependencyObject root, int depth = 0) where T : DependencyObject
+    private static T? FindVisual<T>(DependencyObject root, Func<T, bool>? predicate = null, int depth = 0)
+        where T : DependencyObject
     {
         if (depth > 80) return null;
         var count = VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) return match;
-            var found = FindVisual<T>(child, depth + 1);
+            if (child is T match && (predicate == null || predicate(match))) return match;
+            var found = FindVisual(child, predicate, depth + 1);
             if (found != null) return found;
         }
         return null;

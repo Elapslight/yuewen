@@ -16,16 +16,24 @@ namespace Yuewei.Services;
 /// </summary>
 public static class RichTextService
 {
+    public const double DefaultFontSize = 13.5;
+    public const double MinFontSize = 10;
+    public const double MaxFontSize = 32;
+
     private static readonly FontFamily UiFont =
         new("Microsoft YaHei UI, Microsoft YaHei, Segoe UI");
 
-    public static FlowDocument BuildDocument(string? xaml, string? plainText)
+    /// <summary>Clamp a stored/picked body size to a sane reading range.</summary>
+    public static double EffectiveFontSize(double fontSize) =>
+        Math.Clamp(fontSize <= 0 ? DefaultFontSize : fontSize, MinFontSize, MaxFontSize);
+
+    public static FlowDocument BuildDocument(string? xaml, string? plainText, double fontSize = DefaultFontSize)
     {
         var doc = new FlowDocument
         {
             PagePadding = new Thickness(0),
             FontFamily = UiFont,
-            FontSize = 13.5,
+            FontSize = EffectiveFontSize(fontSize),
             LineHeight = 24
         };
         if (!string.IsNullOrWhiteSpace(xaml) && TryLoad(doc, xaml)) return doc;
