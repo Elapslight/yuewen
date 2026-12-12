@@ -199,3 +199,5 @@ HTTPS 失败时程序会自动尝试一次 HTTP。
 ## 署名
 
 Elapslight · 2026
+
+> 开发流程、自检与发布 workflow 见 [docs/技术文档.md](docs/技术文档.md)（技术文档，普通使用无需阅读）。
