@@ -512,17 +512,23 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public void NotifyCrawlDateChanged()
+    {
+        OnPropertyChanged(nameof(CrawlDateModeIndex));
+        OnPropertyChanged(nameof(IsCustomCrawlDate));
+        OnPropertyChanged(nameof(CrawlDateFrom));
+        OnPropertyChanged(nameof(CrawlDateTo));
+        OnPropertyChanged(nameof(CrawlWindowHint));
+    }
+
     public string CrawlWindowHint
     {
         get
         {
             var window = CrawlWindow.FromSettings(S);
             if (!window.IsBounded)
-                return "当前：全部日期（列表页上的旧文章也会抓取）。选择日期后只抓该时间段内发布的文章。";
-            var hint = $"当前：{window.Describe()}";
-            if (S.CrawlDateMode == "custom" && window.From == null && window.To == null)
-                hint += "；请填写开始/结束日期（yyyy-MM-dd）";
-            return hint + "；该范围会同时用于列表页预筛与正文发布日期复核。";
+                return "当前：全部日期（列表页上的旧文章也会抓取）。";
+            return $"当前：{window.Describe()}；只抓该时间段内发布的文章。";
         }
     }
 

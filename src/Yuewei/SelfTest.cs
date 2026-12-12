@@ -451,6 +451,28 @@ public static class SelfTest
         Check("局部字号随注解 XAML 往返",
             backSize is double back && Math.Abs(back - 21) < 0.01, backSize?.ToString() ?? "null");
         Check("文章字号字段默认 0", Math.Abs(new Article().AnnotationFontSize) < 1e-9);
+
+        // ---- v1.3.0: 简报正文可标注（Markdown 文档必须能序列化为 XAML） ----
+        var digestMd = "# 今日简报\n\n> 共 3 条\n\n**重点** 内容\n\n- 项目一\n- 项目二\n\n---\n\n正文段落。";
+        var digestDoc = MarkdownText.ToDocument(digestMd, false);
+        var digestRange = new TextRange(digestDoc.ContentStart, digestDoc.ContentEnd);
+        digestRange.ApplyPropertyValue(TextElement.BackgroundProperty,
+            new SolidColorBrush(Color.FromRgb(0xFF, 0xE9, 0x6E)));
+        digestRange.ApplyPropertyValue(TextElement.FontWeightProperty, FontWeights.Bold);
+        var digestXaml = RichTextService.ToXaml(digestDoc);
+        Check("简报文档可序列化为标注 XAML", digestXaml.Length > 500, digestXaml.Length + " 字符");
+        Check("简报文档不含 UI 容器（标注可往返）",
+            !digestXaml.Contains("BlockUIContainer", StringComparison.Ordinal) &&
+            !digestXaml.Contains("RichTextBox", StringComparison.Ordinal));
+        var digestBack = RichTextService.BuildDocument(digestXaml, "");
+        var digestBackRange = new TextRange(digestBack.ContentStart, digestBack.ContentEnd);
+        Check("简报标注可还原",
+            digestBackRange.GetPropertyValue(TextElement.FontWeightProperty) is FontWeight digestWeight &&
+            digestWeight == FontWeights.Bold &&
+            digestBackRange.GetPropertyValue(TextElement.BackgroundProperty) is SolidColorBrush digestBg &&
+            digestBg.Color == Color.FromRgb(0xFF, 0xE9, 0x6E));
+        Check("DigestRecord 默认无标注",
+            new DigestRecord().AnnotationXaml == "" && Math.Abs(new DigestRecord().AnnotationFontSize) < 1e-9);
     }
 
     /// <summary>v1.2.0: the list-page date pre-filter only helps when list text really carries

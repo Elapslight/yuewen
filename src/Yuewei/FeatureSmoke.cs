@@ -247,47 +247,33 @@ public static class FeatureSmoke
                         kwBox.Text = "";
                         groupBox.Text = "";
                     }
-                }
 
-                // ---------- v1.2.0: digest schedule + crawl publish-date window ----------
-                if (settingsPage != null)
-                {
                     var digestTimeBox = FindVisual<TextBox>(settingsPage, t => t.Name == "DigestTimeBox");
                     Check("设置页有简报生成时间",
                         digestTimeBox != null && digestTimeBox.Text == vm.State.Settings.DigestTime,
                         digestTimeBox == null ? "未找到" : digestTimeBox.Text);
+                }
 
-                    var modeBox = FindVisual<ComboBox>(settingsPage, c => c.Name == "CrawlDateModeBox");
-                    Check("设置页有抓取日期范围选择",
-                        modeBox != null && modeBox.Items.Count == 6,
-                        modeBox == null ? "未找到" : modeBox.Items.Count + " 项");
-
-                    var oldMode = vm.Settings.CrawlDateModeIndex;
-                    var oldFrom = vm.Settings.CrawlDateFrom;
-                    var oldTo = vm.Settings.CrawlDateTo;
-                    try
+                // ---------- v1.3.0: header crawl-date dropdown + digest annotations ----------
+                var dateButton = window.FindName("CrawlDateButton") as Button;
+                Check("页头有抓取日期下拉按钮", dateButton != null);
+                if (dateButton?.ContextMenu is { } dateMenu)
+                {
+                    Check("日期下拉包含完整选项",
+                        dateMenu.Items.OfType<MenuItem>().Count() == 6,
+                        dateMenu.Items.OfType<MenuItem>().Count() + " 项");
+                    var oldMode = vm.State.Settings.CrawlDateMode;
+                    var last7 = dateMenu.Items.OfType<MenuItem>().FirstOrDefault(i => (i.Tag as string) == "last7");
+                    Check("日期下拉含「最近 7 天」", last7 != null);
+                    if (last7 != null)
                     {
-                        vm.Settings.CrawlDateModeIndex = 1; // 今天发布
-                        await Settle(window, 150);
-                        var todayWindow = CrawlWindow.FromSettings(vm.State.Settings);
-                        Check("抓取日期范围可选「今天发布」", todayWindow.Contains(DateTime.Today),
-                            vm.Settings.CrawlWindowHint);
-
-                        vm.Settings.CrawlDateModeIndex = 5; // 自定义
-                        vm.Settings.CrawlDateFrom = "2026-01-01";
-                        vm.Settings.CrawlDateTo = "2026-01-31";
-                        await Settle(window, 150);
-                        var customWindow = CrawlWindow.FromSettings(vm.State.Settings);
-                        Check("抓取日期范围可自定义时间段",
-                            customWindow.Contains(new DateTime(2026, 1, 15)) &&
-                            !customWindow.Contains(new DateTime(2026, 2, 1)),
-                            vm.Settings.CrawlWindowHint);
-                    }
-                    finally
-                    {
-                        vm.Settings.CrawlDateModeIndex = oldMode;
-                        vm.Settings.CrawlDateFrom = oldFrom;
-                        vm.Settings.CrawlDateTo = oldTo;
+                        last7.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        await Settle(window, 250);
+                        Check("下拉可选「最近 7 天」", vm.State.Settings.CrawlDateMode == "last7",
+                            vm.State.Settings.CrawlDateMode);
+                        Check("页头日期标签同步更新", vm.CrawlDateShortLabel == "最近7天", vm.CrawlDateShortLabel);
+                        vm.SetCrawlDateMode(oldMode ?? "all");
+                        await Settle(window, 200);
                     }
                 }
 
@@ -322,11 +308,14 @@ public static class FeatureSmoke
                 var savedKey2 = vm.State.Settings.ApiKey;
                 var savedLastDigest = vm.State.Settings.LastDigestDate;
                 Yuewei.Models.Article? autoArticle = null;
+                Yuewei.Models.DigestRecord? priorTodayDigest = null;
                 try
                 {
                     vm.State.Settings.ApiKey = "";
                     vm.Ai.Reset();
                     var now = DateTime.Now;
+                    // keep whatever digest today already had — the smoke removes its own test digest
+                    priorTodayDigest = vm.State.Digests.FirstOrDefault(d => d.Date == now.ToString("yyyy-MM-dd"));
                     autoArticle = new Yuewei.Models.Article
                     {
                         Title = "自动简报测试条目",
@@ -354,6 +343,7 @@ public static class FeatureSmoke
                     Check("自动简报记录今日已生成", vm.State.Settings.LastDigestDate == todayLabel,
                         vm.State.Settings.LastDigestDate);
                     if (autoDigest != null) vm.State.RemoveDigest(autoDigest);
+                    if (priorTodayDigest != null) vm.State.UpsertDigest(priorTodayDigest);
                 }
                 finally
                 {
@@ -363,6 +353,83 @@ public static class FeatureSmoke
                     vm.State.Settings.DigestTime = "20:00";
                     vm.State.Settings.ApiKey = savedKey2;
                     vm.Ai.Reset();
+                }
+
+                // ---------- v1.3.0: 简报正文标注（高亮 / 加粗 / 字号 / 持久化） ----------
+                vm.Reports.Refresh();
+                if (vm.Reports.Digests.Count == 0)
+                {
+                    // not reached in the dev data folder, but a fresh package has no digest yet
+                    var digestDay = vm.State.SnapshotArticles()
+                        .Select(a => (a.PublishedAt ?? a.FetchedAt).Date)
+                        .DefaultIfEmpty(DateTime.Today)
+                        .Max();
+                    await vm.Runner.GenerateDigestAsync(digestDay);
+                    vm.Reports.Refresh();
+                }
+                await Settle(window, 300);
+                vm.Navigate("reports");
+                await Settle(window, 900);
+                vm.Reports.Selected = vm.Reports.Digests.FirstOrDefault();
+                await Settle(window, 900);
+
+                var reportsPage = FindVisual<ReportsPage>(window);
+                Check("简报页已加载", reportsPage != null);
+                var digestEditor = reportsPage == null ? null : FindVisual<RichTextBox>(reportsPage);
+                Check("简报正文使用富文本编辑器（可标注）", digestEditor != null);
+                var digestRecord = vm.Reports.Selected;
+                Check("选中了一篇简报", digestRecord != null);
+
+                if (reportsPage != null && digestEditor != null && digestRecord != null)
+                {
+                    var digestDoc = digestEditor.Document;
+                    digestEditor.Selection.Select(digestDoc.ContentStart, digestDoc.ContentEnd);
+                    Invoke(reportsPage, "OnToggleBold", reportsPage, new RoutedEventArgs());
+                    Invoke(reportsPage, "OnApplyHighlight", new MenuItem { Tag = "#FFE96E" }, new RoutedEventArgs());
+                    await Settle(window, 350);
+
+                    var digestWeight = digestEditor.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                    Check("简报加粗生效", digestWeight is FontWeight dw && dw == FontWeights.Bold,
+                        digestWeight?.ToString() ?? "null");
+                    var digestBg = digestEditor.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                    Check("简报高亮生效", digestBg is SolidColorBrush dbg && dbg.Color == accent,
+                        (digestBg as SolidColorBrush)?.Color.ToString() ?? "null");
+
+                    await Settle(window, 1100); // debounced annotation save
+                    Check("简报标注自动保存", digestRecord.AnnotationXaml.Length > 200,
+                        digestRecord.AnnotationXaml.Length + " 字符");
+
+                    var digestId = digestRecord.Id;
+                    vm.Navigate("dashboard");
+                    await Settle(window, 500);
+                    vm.Navigate("reports");
+                    await Settle(window, 900);
+
+                    var reportsPage2 = FindVisual<ReportsPage>(window);
+                    var digestEditor2 = reportsPage2 == null ? null : FindVisual<RichTextBox>(reportsPage2);
+                    var record2 = vm.Reports.Selected;
+                    Check("重开简报页标注保留",
+                        record2 != null && record2.Id == digestId && digestEditor2 != null,
+                        record2 == null ? "无简报" : "id=" + (record2.Id == digestId));
+                    if (digestEditor2 != null)
+                    {
+                        var doc2 = digestEditor2.Document;
+                        digestEditor2.Selection.Select(doc2.ContentStart, doc2.ContentEnd);
+                        var w2 = digestEditor2.Selection.GetPropertyValue(TextElement.FontWeightProperty);
+                        var b2 = digestEditor2.Selection.GetPropertyValue(TextElement.BackgroundProperty);
+                        Check("简报加粗可恢复", w2 is FontWeight fw2 && fw2 == FontWeights.Bold, w2?.ToString() ?? "null");
+                        Check("简报高亮可恢复", b2 is SolidColorBrush sb2 && sb2.Color == accent,
+                            (b2 as SolidColorBrush)?.Color.ToString() ?? "null");
+                    }
+
+                    // cleanup: remove annotations from the smoke digest
+                    var smokeDigest = vm.State.Digests.FirstOrDefault(d => d.Id == digestId);
+                    if (smokeDigest != null)
+                    {
+                        smokeDigest.AnnotationXaml = "";
+                        smokeDigest.AnnotationFontSize = 0;
+                        vm.State.MarkDirty("digests");
+                    }
                 }
 
                 // ---------- tray ----------

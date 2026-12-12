@@ -585,45 +585,14 @@
 
                         <Border Height="1" Background="{DynamicResource B.Border}" Margin="0,16,0,14" />
 
-                        <!-- 抓取内容发布日期（v1.2.0）：列表页预筛 + 正文发布日期复核 -->
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="抓取内容的发布日期" Style="{StaticResource FieldLabel}" />
-                                <ComboBox x:Name="CrawlDateModeBox" Style="{StaticResource InputCombo}" Width="160" Height="34"
-                                          FontSize="12.5" SelectedIndex="{Binding CrawlDateModeIndex, Mode=TwoWay}">
-                                    <ComboBoxItem Content="全部日期" />
-                                    <ComboBoxItem Content="今天发布" />
-                                    <ComboBoxItem Content="最近 3 天" />
-                                    <ComboBoxItem Content="最近 7 天" />
-                                    <ComboBoxItem Content="最近 30 天" />
-                                    <ComboBoxItem Content="自定义时间段" />
-                                </ComboBox>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="14,0,0,0" IsEnabled="{Binding IsCustomCrawlDate}">
-                                <TextBlock Text="开始日期" Style="{StaticResource FieldLabel}" />
-                                <TextBox x:Name="CrawlDateFromBox" Style="{StaticResource Input}" Width="112" Height="34"
-                                         Padding="10,0" VerticalContentAlignment="Center"
-                                         Tag="2026-01-01"
-                                         Text="{Binding CrawlDateFrom, UpdateSourceTrigger=LostFocus}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" Margin="10,0,0,0" IsEnabled="{Binding IsCustomCrawlDate}">
-                                <TextBlock Text="结束日期" Style="{StaticResource FieldLabel}" />
-                                <TextBox x:Name="CrawlDateToBox" Style="{StaticResource Input}" Width="112" Height="34"
-                                         Padding="10,0" VerticalContentAlignment="Center"
-                                         Tag="2026-12-31"
-                                         Text="{Binding CrawlDateTo, UpdateSourceTrigger=LostFocus}" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="3" Text="{Binding CrawlWindowHint}" Style="{StaticResource FieldHint}"
-                                       Margin="14,0,0,4" VerticalAlignment="Bottom" TextWrapping="Wrap" />
-                        </Grid>
-                        <TextBlock Text="只抓取发布日期落在所选日期/时间段内的文章：列表页上日期明显不符的链接会直接跳过，正文发布日期再复核一次；分不清日期的条目仍会保留。"
-                                   Style="{StaticResource FieldHint}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                        <!-- v1.3.0: 抓取日期范围已移到页头「立即抓取」旁边的下拉按钮 -->
+                        <StackPanel>
+                            <TextBlock Text="抓取内容的发布日期" Style="{StaticResource FieldLabel}" />
+                            <TextBlock Style="{StaticResource FieldHint}" TextWrapping="Wrap"
+                                       Text="日期范围已移到页头「立即抓取」左边的日期下拉按钮：点开可选 全部日期 / 今天发布 / 最近 3、7、30 天 / 自定义时间段。列表页日期不符的链接会跳过，正文发布日期再复核；分不清日期的条目仍保留。" />
+                            <TextBlock Text="{Binding CrawlWindowHint}" Style="{StaticResource FieldHint}"
+                                       Margin="0,6,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

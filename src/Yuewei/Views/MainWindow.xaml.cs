@@ -289,6 +289,52 @@ public partial class MainWindow : Window
         return false;
     }
 
+    // ---------------- header: crawl publish-date dropdown (v1.3.0) ----------------
+
+    private void OnOpenCrawlDateMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.ContextMenu is not { } menu) return;
+        SyncCrawlDateChecks(menu);
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void OnPickCrawlDate(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item || item.Tag is not string mode) return;
+        if (mode == "custom")
+        {
+            OpenCrawlDateRangeDialog();
+            return;
+        }
+        Vm.SetCrawlDateMode(mode);
+        if (CrawlDateButton.ContextMenu is { } menu) SyncCrawlDateChecks(menu);
+    }
+
+    private void OpenCrawlDateRangeDialog()
+    {
+        var dialog = new CrawlDateRangeDialog(Vm.State.Settings.CrawlDateFrom, Vm.State.Settings.CrawlDateTo)
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() == true) Vm.SetCrawlDateRange(dialog.FromDate, dialog.ToDate);
+        if (CrawlDateButton.ContextMenu is { } menu) SyncCrawlDateChecks(menu);
+    }
+
+    /// <summary>Stored mode uses "all"; the custom item is checked when any range is set.</summary>
+    private static void SyncCrawlDateChecks(ContextMenu menu)
+    {
+        var settings = AppState.Instance.Settings;
+        var mode = (settings.CrawlDateMode ?? "all").Trim().ToLowerInvariant();
+        var custom = mode == "custom";
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            var tag = item.Tag as string ?? "";
+            item.IsChecked = tag == "custom" ? custom : tag == mode;
+        }
+    }
+
     // ---------------- window chrome ----------------
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

@@ -85,24 +85,94 @@
 
                         <Border Grid.Row="1" Height="1" Background="{DynamicResource B.Border}" VerticalAlignment="Top" Margin="22,0,22,0" />
 
-                        <ScrollViewer Grid.Row="1" Style="{StaticResource CleanScroll}" Padding="26,16,26,20">
-                            <StackPanel>
-                                <FlowDocumentScrollViewer VerticalScrollBarVisibility="Hidden"
-                                                          IsToolBarVisible="False"
-                                                          Document="{Binding Markdown, Converter={StaticResource MdToDoc}, ConverterParameter=light}"
-                                                          Background="Transparent" Padding="0" Zoom="100"
-                                                          Visibility="{Binding HasDigest, Converter={StaticResource BoolToVis}}" />
-                                <StackPanel Visibility="{Binding HasDigest, Converter={StaticResource InverseBoolToVis}}"
-                                            VerticalAlignment="Center" Margin="0,60,0,0">
-                                    <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icon}" FontSize="40"
-                                               Foreground="{DynamicResource B.BorderStrong}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="这一天还没有简报" Style="{StaticResource T.H2}" Margin="0,14,0,0"
-                                               HorizontalAlignment="Center" />
-                                    <TextBlock Text="先让信息完成 AI 分析，再点「生成今日简报」。" Style="{StaticResource T.Caption}"
-                                               Margin="0,6,0,0" HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
+                        <!-- v1.3.0: 简报正文可标注（类 Word） -->
+                        <Grid Grid.Row="1" Margin="22,12,22,16"
+                              Visibility="{Binding HasDigest, Converter={StaticResource BoolToVis}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Background="{DynamicResource B.BgSoft}" CornerRadius="8"
+                                    Padding="6,4" Margin="0,0,0,8">
+                                <WrapPanel Orientation="Horizontal">
+                                    <Button Style="{StaticResource BtnGhost}" Content="复制选中" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnCopySelection" ToolTip="复制选中文字" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="高亮" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnOpenFormatMenu" ToolTip="高亮选中文字（可选颜色）">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="黄色" Tag="#FFE96E" Click="OnApplyHighlight" />
+                                                <MenuItem Header="绿色" Tag="#A8E6A1" Click="OnApplyHighlight" />
+                                                <MenuItem Header="蓝色" Tag="#9CD3FF" Click="OnApplyHighlight" />
+                                                <MenuItem Header="粉色" Tag="#FFB3C7" Click="OnApplyHighlight" />
+                                                <Separator />
+                                                <MenuItem Header="清除高亮" Tag="" Click="OnApplyHighlight" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button Style="{StaticResource BtnGhost}" Content="字色" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnOpenFormatMenu" ToolTip="改变选中文字的颜色">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="红色" Tag="#D93A3A" Click="OnApplyTextColor" />
+                                                <MenuItem Header="蓝色" Tag="#2F6FEB" Click="OnApplyTextColor" />
+                                                <MenuItem Header="绿色" Tag="#12A150" Click="OnApplyTextColor" />
+                                                <MenuItem Header="橙色" Tag="#C77700" Click="OnApplyTextColor" />
+                                                <Separator />
+                                                <MenuItem Header="恢复默认颜色" Tag="" Click="OnApplyTextColor" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                    <Button Style="{StaticResource BtnGhost}" Content="B" FontWeight="Bold" Height="26" Width="30"
+                                            Padding="0" FontSize="12.5" Click="OnToggleBold"
+                                            ToolTip="加粗选中文字（Ctrl+B）" VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="清除格式" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnClearFormatting" ToolTip="清除选中文字的格式" />
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
+                                    <TextBlock Text="字号" Style="{StaticResource T.Caption}" Margin="0,0,4,0"
+                                               VerticalAlignment="Center" />
+                                    <ComboBox Style="{StaticResource InputCombo}" Width="86" Height="26" FontSize="11.5"
+                                              Tag="digest-fontsize" VerticalAlignment="Center"
+                                              SelectionChanged="OnFontSizeChanged"
+                                              ToolTip="选中文字时只改选中部分的字号；未选中文字时调整整篇简报的字号（会记住）">
+                                        <ComboBoxItem Content="12" Tag="12" />
+                                        <ComboBoxItem Content="13.5" Tag="13.5" />
+                                        <ComboBoxItem Content="15" Tag="15" />
+                                        <ComboBoxItem Content="17" Tag="17" />
+                                        <ComboBoxItem Content="19.5" Tag="19.5" />
+                                        <ComboBoxItem Content="22" Tag="22" />
+                                        <ComboBoxItem Content="26" Tag="26" />
+                                    </ComboBox>
+                                    <Border Width="1" Height="14" Background="{DynamicResource B.Border}" Margin="5,0"
+                                            VerticalAlignment="Center" />
+                                    <Button Style="{StaticResource BtnGhost}" Content="还原原文" Height="26" Padding="8,0" FontSize="11.5"
+                                            Click="OnResetAnnotations" ToolTip="清除本篇简报的全部标注与字号，恢复生成的原文" />
+                                </WrapPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Background="{DynamicResource B.Surface}" BorderBrush="{DynamicResource B.Border}"
+                                    BorderThickness="1" CornerRadius="10">
+                                <RichTextBox Background="Transparent" BorderThickness="0" Padding="10,8"
+                                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                             IsReadOnly="False" AcceptsTab="False" SpellCheck.IsEnabled="False"
+                                             TextChanged="OnRichTextChanged" PreviewKeyDown="OnRichTextKeyDown"
+                                             SelectionBrush="{DynamicResource B.Accent}" />
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Visibility="{Binding HasDigest, Converter={StaticResource InverseBoolToVis}}"
+                                    VerticalAlignment="Center" Margin="0,60,0,0">
+                            <TextBlock Text="&#xE9F9;" FontFamily="{StaticResource F.Icon}" FontSize="40"
+                                       Foreground="{DynamicResource B.BorderStrong}" HorizontalAlignment="Center" />
+                            <TextBlock Text="这一天还没有简报" Style="{StaticResource T.H2}" Margin="0,14,0,0"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="先让信息完成 AI 分析，再点「生成今日简报」。" Style="{StaticResource T.Caption}"
+                                       Margin="0,6,0,0" HorizontalAlignment="Center" />
+                        </StackPanel>
                     </Grid>
                 </Border>
             </ctl:SplitPane.RightContent>

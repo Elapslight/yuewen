@@ -72,6 +72,64 @@ public sealed class MainViewModel : ObservableObject
         State.Settings.PropertyChanged += (_, _) => State.MarkDirty("settings");
     }
 
+    /// <summary>Label of the header "抓取日期" dropdown (v1.3.0): the publish-date window
+    /// applied to the next crawl. Kept short so it fits in the title bar.</summary>
+    public string CrawlDateShortLabel
+    {
+        get
+        {
+            var window = CrawlWindow.FromSettings(State.Settings);
+            if (!window.IsBounded) return "全部日期";
+            return (State.Settings.CrawlDateMode ?? "all").Trim().ToLowerInvariant() switch
+            {
+                "today" => "今天发布",
+                "last3" => "最近3天",
+                "last7" => "最近7天",
+                "last30" => "最近30天",
+                _ => window.From is { } f && window.To is { } t
+                    ? (f == t ? f.ToString("MM-dd") : $"{f:MM-dd}~{t:MM-dd}")
+                    : (window.From is { } only ? $"{only:MM-dd} 起" : $"{window.To:MM-dd} 前")
+            };
+        }
+    }
+
+    public string CrawlDateTip
+    {
+        get
+        {
+            var window = CrawlWindow.FromSettings(State.Settings);
+            return window.IsBounded
+                ? $"本次抓取只保留 {window.Describe()} 发布的文章（点击可改）"
+                : "本次抓取不限发布日期（点击选择今天 / 最近 N 天 / 自定义时间段）";
+        }
+    }
+
+    /// <summary>Set the publish-date mode from the header dropdown and refresh its label.</summary>
+    public void SetCrawlDateMode(string mode)
+    {
+        State.Settings.CrawlDateMode = (mode ?? "all").Trim().ToLowerInvariant();
+        if (State.Settings.CrawlDateMode == "custom")
+        {
+            // keep whatever custom range is already stored; the dialog fills it in
+        }
+        State.MarkDirty("settings");
+        OnPropertyChanged(nameof(CrawlDateShortLabel));
+        OnPropertyChanged(nameof(CrawlDateTip));
+        Settings.NotifyCrawlDateChanged();
+    }
+
+    /// <summary>Set a custom publish-date range (yyyy-MM-dd strings, either side may be empty).</summary>
+    public void SetCrawlDateRange(string from, string to)
+    {
+        State.Settings.CrawlDateMode = "custom";
+        State.Settings.CrawlDateFrom = from ?? "";
+        State.Settings.CrawlDateTo = to ?? "";
+        State.MarkDirty("settings");
+        OnPropertyChanged(nameof(CrawlDateShortLabel));
+        OnPropertyChanged(nameof(CrawlDateTip));
+        Settings.NotifyCrawlDateChanged();
+    }
+
     public object Current
     {
         get => _current;

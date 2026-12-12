@@ -215,7 +215,31 @@
                         <Button Style="{StaticResource BtnIcon}" Content="&#xE72C;" Click="OnRefresh"
                                 ToolTip="刷新界面数据" AutomationProperties.Name="刷新"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-                        <Button x:Name="RunNowButton" Style="{StaticResource BtnSecondary}" Margin="8,0,0,0" Click="OnRunNow"
+                        <!-- v1.3.0: 抓取内容的发布日期，直接放在「立即抓取」旁边 -->
+                        <Button x:Name="CrawlDateButton" Style="{StaticResource BtnGhost}" Height="34" Padding="10,0"
+                                Margin="4,0,0,0" Click="OnOpenCrawlDateMenu"
+                                ToolTip="{Binding CrawlDateTip}" AutomationProperties.Name="抓取日期范围"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="全部日期" Tag="all" IsCheckable="True" Click="OnPickCrawlDate" />
+                                    <MenuItem Header="今天发布" Tag="today" IsCheckable="True" Click="OnPickCrawlDate" />
+                                    <MenuItem Header="最近 3 天" Tag="last3" IsCheckable="True" Click="OnPickCrawlDate" />
+                                    <MenuItem Header="最近 7 天" Tag="last7" IsCheckable="True" Click="OnPickCrawlDate" />
+                                    <MenuItem Header="最近 30 天" Tag="last30" IsCheckable="True" Click="OnPickCrawlDate" />
+                                    <Separator />
+                                    <MenuItem Header="自定义时间段…" Tag="custom" IsCheckable="True" Click="OnPickCrawlDate" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE787;" FontFamily="{StaticResource F.Icon}" FontSize="12"
+                                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding CrawlDateShortLabel}" FontSize="12.5" VerticalAlignment="Center" />
+                                <TextBlock Text="&#xE70D;" FontFamily="{StaticResource F.Icon}" FontSize="8"
+                                           VerticalAlignment="Center" Margin="6,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="RunNowButton" Style="{StaticResource BtnSecondary}" Margin="6,0,0,0" Click="OnRunNow"
                                 AutomationProperties.Name="立即抓取"
                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">

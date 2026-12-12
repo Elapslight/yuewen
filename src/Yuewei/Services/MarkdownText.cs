@@ -60,16 +60,20 @@ public static class MarkdownText
 
             if (line.Trim().Length == 0) { FlushParagraph(); continue; }
 
-            // horizontal rule
+            // horizontal rule: a thin bordered paragraph instead of a BlockUIContainer, so the
+            // document stays serialisable to XAML for the annotation layer (v1.3.0)
             if (Regex.IsMatch(line, @"^\s*([-*_])\1{2,}\s*$"))
             {
                 FlushParagraph();
-                doc.Blocks.Add(new BlockUIContainer(new System.Windows.Controls.Border
+                doc.Blocks.Add(new Paragraph
                 {
-                    Height = 1,
-                    Background = borderBrush,
-                    Margin = new Thickness(0, 10, 0, 12)
-                }));
+                    Margin = new Thickness(0, 10, 0, 12),
+                    BorderThickness = new Thickness(0, 1, 0, 0),
+                    BorderBrush = borderBrush,
+                    FontSize = 1,
+                    LineHeight = 1,
+                    Inlines = { new Run(" ") }
+                });
                 continue;
             }
 
@@ -88,36 +92,19 @@ public static class MarkdownText
                 continue;
             }
 
-            // quote
+            // quote: paragraph styling (no BlockUIContainer) so annotations can be serialised
             var quote = Regex.Match(line, @"^\s*>\s?(.*)$");
             if (quote.Success)
             {
                 FlushParagraph();
                 var qp = NewParagraph(mutedBrush);
                 qp.Margin = new Thickness(0, 4, 0, 10);
-                var border = new System.Windows.Controls.Border
-                {
-                    BorderBrush = accentBrush,
-                    BorderThickness = new Thickness(3, 0, 0, 0),
-                    Background = quoteBg,
-                    Padding = new Thickness(12, 9, 10, 9),
-                    Margin = new Thickness(0, 0, 0, 10),
-                    CornerRadius = new CornerRadius(0, 8, 8, 0)
-                };
-                var qdoc = new FlowDocument(NewParagraph(mutedBrush, quote.Groups[1].Value));
-                qdoc.PagePadding = new Thickness(0);
-                qdoc.FontFamily = doc.FontFamily;
-                qdoc.FontSize = 13;
-                border.Child = new System.Windows.Controls.RichTextBox(qdoc)
-                {
-                    BorderThickness = new Thickness(0),
-                    Background = Brushes.Transparent,
-                    IsReadOnly = true,
-                    Padding = new Thickness(0),
-                    Margin = new Thickness(0),
-                    IsDocumentEnabled = true
-                };
-                doc.Blocks.Add(new BlockUIContainer(border));
+                qp.Background = quoteBg;
+                qp.BorderBrush = accentBrush;
+                qp.BorderThickness = new Thickness(3, 0, 0, 0);
+                qp.Padding = new Thickness(12, 9, 10, 9);
+                AddInline(qp, quote.Groups[1].Value, mutedBrush, accentBrush, codeBg);
+                doc.Blocks.Add(qp);
                 continue;
             }
 

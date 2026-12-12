@@ -136,6 +136,14 @@ public sealed class DigestRecord : ObservableObject
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public int ArticleCount { get; set; }
     public string Model { get; set; } = "";
+
+    /// <summary>User annotations (highlight / colour / bold / size) on the rendered digest,
+    /// stored as FlowDocument XAML. The generated <see cref="Markdown"/> is never overwritten,
+    /// so「还原原文」and re-generation keep working.</summary>
+    public string AnnotationXaml { get; set; } = "";
+
+    /// <summary>User-chosen base font size for the digest preview (0 = default).</summary>
+    public double AnnotationFontSize { get; set; }
 }
 
 /// <summary>Append-only operation log shown on the dashboard.</summary>

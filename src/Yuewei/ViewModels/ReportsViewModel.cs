@@ -11,6 +11,8 @@ public sealed class ReportsViewModel : ObservableObject
 {
     private readonly MainViewModel _root;
     public AppState State => _root.State;
+    /// <summary>Shell view-model, used by the view for toasts.</summary>
+    public MainViewModel Root => _root;
 
     public FastObservableCollection<DigestRecord> Digests { get; } = new();
     public FastObservableCollection<ArticleView> SourceItems { get; } = new();
