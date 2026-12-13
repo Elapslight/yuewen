@@ -66,7 +66,9 @@ public sealed class MainViewModel : ObservableObject
         });
         Runner.Toast += m => ShowToast(m, ToastKind.Success);
         Queue.StatusChanged += s => Post(() => StatusText = s);
-        Queue.ArticleUpdated += _ => Application.Current?.Dispatcher.Invoke(() => { });
+        // Wake the UI for every article change; the inbox detail uses this to show a fresh
+        // AI block immediately (otherwise it only appears after reselecting the row).
+        Queue.ArticleUpdated += a => Post(() => Inbox.OnArticleUpdated(a));
         Scheduler.OnNote += m => Application.Current?.Dispatcher.Invoke(() => ShowToast(m, ToastKind.Info));
 
         State.Settings.PropertyChanged += (_, _) => State.MarkDirty("settings");
@@ -274,6 +276,8 @@ public sealed class MainViewModel : ObservableObject
         State.Settings.InboxSplit = 0.58;
         State.Settings.ReportsSplit = 0.28;
         State.Settings.StudioSplit = 0.50;
+        State.Settings.DetailSplit = 0.32;
+        State.Settings.DetailSideBySide = false;
         Inbox.IsDetailOnly = false;
         Studio.IsResultOnly = false;
         SetFocusMode(false, persist: false, silent: true);

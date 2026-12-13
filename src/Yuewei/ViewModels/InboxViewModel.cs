@@ -34,6 +34,10 @@ public sealed class InboxViewModel : ObservableObject
         _root = root;
         BuildFilters();
         Refresh();
+        State.Settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AppSettings.DetailSideBySide)) NotifyDetailLayout();
+        };
     }
 
     public AppState App => State;
@@ -114,6 +118,48 @@ public sealed class InboxViewModel : ObservableObject
     public string DetailOnlyHint => IsDetailOnly ? "还原左右分栏" : "详情占满内容区";
 
     private void SetDetailOnly(bool value) => IsDetailOnly = value;
+
+    // ---------------- AI 结果 / 正文 的排列方式 ----------------
+
+    /// <summary>Switch the 信息详情 layout between stacked（上下）and side-by-side（左右）。
+    /// The ratio itself is dragged on the splitter and stored in DetailSplit.</summary>
+    public void ToggleDetailLayout()
+    {
+        State.Settings.DetailSideBySide = !State.Settings.DetailSideBySide;
+        State.MarkDirty("settings");
+        NotifyDetailLayout();
+    }
+
+    public void NotifyDetailLayout()
+    {
+        OnPropertyChanged(nameof(DetailLayoutLabel));
+        OnPropertyChanged(nameof(DetailLayoutTip));
+    }
+
+    /// <summary>Header toggle label: the arrangement currently in use (clicking switches it).</summary>
+    public string DetailLayoutLabel => State.Settings.DetailSideBySide ? "排版：左右" : "排版：上下";
+
+    public string DetailLayoutTip
+    {
+        get
+        {
+            var current = State.Settings.DetailSideBySide ? "左右并排" : "上下排列";
+            var next = State.Settings.DetailSideBySide ? "上下" : "左右";
+            return $"AI 分析结果与正文当前{current}，点击切换为{next}（拖动中间的分隔条可调占比，双击还原）";
+        }
+    }
+
+    /// <summary>Raised (UI thread) when the AI result of the selected article changed,
+    /// so the detail page reloads the AI block without the user reselecting the row.</summary>
+    public event Action? AnalysisRefresh;
+
+    public void OnArticleUpdated(Article article)
+    {
+        if (Selected == null || Selected.Model.Id != article.Id) return;
+        Selected.RefreshAll();
+        AnalysisRefresh?.Invoke();
+        OnPropertyChanged(nameof(SelectedModel));
+    }
 
     public string CountText
     {

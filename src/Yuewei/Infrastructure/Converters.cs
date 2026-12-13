@@ -59,3 +59,18 @@ public sealed class NullToVisibilityConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
         => throw new NotSupportedException();
 }
+
+/// <summary>
+/// "AI 结果与正文并排" (true) → SplitPane.Orientation.Horizontal；
+/// 上下排列 (false) → Orientation.Vertical。
+/// </summary>
+public sealed class SideBySideToOrientationConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is true
+            ? System.Windows.Controls.Orientation.Horizontal
+            : System.Windows.Controls.Orientation.Vertical;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        => value is System.Windows.Controls.Orientation.Horizontal;
+}

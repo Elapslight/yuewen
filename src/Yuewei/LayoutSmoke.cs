@@ -147,6 +147,57 @@ public static class LayoutSmoke
                     $"actual={inboxSplit.LeftFraction:F3}");
             }
 
+            // ---------- 3b. 详情页：AI 结果 / 正文 可调占比，且可左右并排（v1.5.0） ----------
+            var analyzed = vm.Inbox.Items.FirstOrDefault(i => i.HasAnalysis);
+            Check("信息流中存在已分析条目", analyzed != null);
+            if (analyzed != null)
+            {
+                vm.Inbox.IsDetailOnly = true;
+                vm.Inbox.Selected = analyzed;
+                await Idle(window, 550);
+                var detailSplit = FindSplitPaneByTag((DependencyObject)window.Content, "detail-split");
+                Check("详情页 AI/正文 使用分栏", detailSplit != null);
+                if (detailSplit != null)
+                {
+                    Check("详情默认上下排列", detailSplit.Orientation == Orientation.Vertical);
+                    Check("详情分隔条可见（上下）", detailSplit.IsGripVisible);
+
+                    vm.State.Settings.DetailSplit = 0.55;
+                    await Idle(window);
+                    Check("AI 结果占比 55%（上下）", Math.Abs(detailSplit.LeftFraction - 0.55) < 0.05,
+                        $"actual={detailSplit.LeftFraction:F3}");
+
+                    vm.Inbox.ToggleDetailLayout();
+                    await Idle(window, 550);
+                    Check("切换为左右并排", detailSplit.Orientation == Orientation.Horizontal && detailSplit.IsGripVisible);
+                    Check("左右并排后比例保持", Math.Abs(detailSplit.LeftFraction - 0.55) < 0.05,
+                        $"actual={detailSplit.LeftFraction:F3}");
+                    Check("布局切换写入设置", vm.State.Settings.DetailSideBySide);
+                    Check("页头显示「排版：左右」", FindButtonByContent(window, "排版：左右") != null);
+                    await Capture(window, Path.Combine(outDir, "layout-inbox-side-by-side.png"));
+
+                    // 普通（列表 + 详情）分栏下也能左右并排，不会被最小宽度挤坏
+                    vm.Inbox.IsDetailOnly = false;
+                    await Idle(window, 500);
+                    Check("普通分栏下左右并排仍可用",
+                        detailSplit.Orientation == Orientation.Horizontal && detailSplit.IsGripVisible &&
+                        detailSplit.LeftFraction > 0.12,
+                        $"left={detailSplit.LeftFraction:F3}");
+                    await Capture(window, Path.Combine(outDir, "layout-inbox-side-by-side-normal.png"));
+                    vm.Inbox.IsDetailOnly = true;
+                    await Idle(window, 450);
+
+                    vm.Inbox.ToggleDetailLayout();
+                    await Idle(window, 550);
+                    Check("切回上下排列", detailSplit.Orientation == Orientation.Vertical &&
+                                         !vm.State.Settings.DetailSideBySide);
+                    Check("切回后分隔条仍可用", detailSplit.IsGripVisible);
+                }
+                vm.State.Settings.DetailSplit = 0.32;
+                vm.Inbox.IsDetailOnly = false;
+                await Idle(window);
+            }
+
             await Capture(window, Path.Combine(outDir, "layout-focus-inbox.png"));
 
             vm.Navigate("dashboard");
@@ -308,6 +359,34 @@ public static class LayoutSmoke
         for (var i = 0; i < count; i++)
         {
             var found = FindSplitPane(VisualTreeHelper.GetChild(root, i), depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /// <summary>Finds a SplitPane by its Tag (names inside SplitPane content are not addressable).</summary>
+    private static SplitPane? FindSplitPaneByTag(DependencyObject root, string tag, int depth = 0)
+    {
+        if (depth > 80) return null;
+        if (root is SplitPane pane && (pane.Tag as string) == tag) return pane;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindSplitPaneByTag(VisualTreeHelper.GetChild(root, i), tag, depth + 1);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    /// <summary>Finds a Button by its text content (the detail header's 上下 / 左右 toggle).</summary>
+    private static Button? FindButtonByContent(DependencyObject root, string content, int depth = 0)
+    {
+        if (depth > 80) return null;
+        if (root is Button button && button.Content is string text && text == content) return button;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var found = FindButtonByContent(VisualTreeHelper.GetChild(root, i), content, depth + 1);
             if (found != null) return found;
         }
         return null;

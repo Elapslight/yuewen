@@ -59,6 +59,7 @@ public partial class InboxPage : UserControl
             SaveAnnotation();
             SaveAnalysisAnnotation();
             if (Vm != null) Vm.DetailRefresh -= OnDetailRefresh;
+            if (Vm != null) Vm.AnalysisRefresh -= OnAnalysisRefresh;
         };
     }
 
@@ -68,6 +69,8 @@ public partial class InboxPage : UserControl
     {
         if (Vm != null) Vm.DetailRefresh -= OnDetailRefresh;
         if (Vm != null) Vm.DetailRefresh += OnDetailRefresh;
+        if (Vm != null) Vm.AnalysisRefresh -= OnAnalysisRefresh;
+        if (Vm != null) Vm.AnalysisRefresh += OnAnalysisRefresh;
     }
 
     private void OnDetailRefresh()
@@ -75,6 +78,14 @@ public partial class InboxPage : UserControl
         SaveAnnotation();
         SaveAnalysisAnnotation();
         LoadAnnotation();
+        LoadAnalysisAnnotation();
+    }
+
+    /// <summary>The AI result of the article on screen just changed (background queue):
+    /// reload only the AI block so body annotations are left untouched.</summary>
+    private void OnAnalysisRefresh()
+    {
+        SaveAnalysisAnnotation();
         LoadAnalysisAnnotation();
     }
 
@@ -631,6 +642,10 @@ public partial class InboxPage : UserControl
         if (Vm == null) return;
         Vm.Selected = null;
     }
+
+    /// <summary>Switch the detail layout between stacked (上下) and side-by-side (左右).
+    /// The divider then stays draggable in either layout.</summary>
+    private void OnToggleDetailLayout(object sender, RoutedEventArgs e) => Vm?.ToggleDetailLayout();
 
     private void OnAnalyzeOne(object sender, RoutedEventArgs e)
     {

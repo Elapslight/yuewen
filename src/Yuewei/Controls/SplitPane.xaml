@@ -7,28 +7,34 @@
              UseLayoutRounding="True">
     <!--
       阅微 · SplitPane
-      一个可复用的「模块分栏」：左右两块内容 + 可拖动分隔条。
-      · 拖动调整左右占比，比例通过 Ratio 双向绑定持久化
-      · 双击还原默认比例，←/→ 微调 2%
-      · RightVisible 控制右侧是否出现，*Maximized 让某一侧占满
+      一个可复用的「模块分栏」：两块内容 + 可拖动分隔条。
+      · Orientation=Horizontal（默认）→ 左右两块；Vertical → 上下两块
+      · 拖动调整占比，比例通过 Ratio 双向绑定持久化
+      · 双击还原默认比例，←/→（上下模式为 ↑/↓）微调 2%
+      · LeftVisible / RightVisible 控制某一侧是否出现，*Maximized 让某一侧占满
     -->
     <Grid x:Name="Host">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="LeftRow" Height="*" />
+            <RowDefinition x:Name="GapRow" Height="Auto" />
+            <RowDefinition x:Name="RightRow" Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="LeftCol" Width="*" />
             <ColumnDefinition x:Name="GapCol" Width="Auto" />
             <ColumnDefinition x:Name="RightCol" Width="*" />
         </Grid.ColumnDefinitions>
 
-        <ContentPresenter x:Name="LeftHost" Grid.Column="0"
+        <ContentPresenter x:Name="LeftHost" Grid.Row="0" Grid.Column="0"
                           Content="{Binding LeftContent, ElementName=Self}"
                           SnapsToDevicePixels="True" />
 
-        <GridSplitter x:Name="Grip" Grid.Column="1" Width="11"
+        <GridSplitter x:Name="Grip" Grid.Row="0" Grid.Column="1" Width="11"
                       HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                       ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                       Style="{StaticResource SplitGrip}"
                       AutomationProperties.Name="分栏分隔条"
-                      AutomationProperties.HelpText="拖动调整左右比例，双击还原，左右方向键微调"
+                      AutomationProperties.HelpText="拖动调整两侧比例，双击还原，方向键微调"
                       ToolTip="拖动调整左右比例 · 双击还原 · ←/→ 微调"
                       DragStarted="OnDragStarted"
                       DragCompleted="OnDragCompleted"
@@ -36,12 +42,13 @@
                       PreviewKeyDown="OnGripKeyDown"
                       PreviewMouseLeftButtonDown="OnGripPreviewMouseDown" />
 
-        <ContentPresenter x:Name="RightHost" Grid.Column="2"
+        <ContentPresenter x:Name="RightHost" Grid.Row="0" Grid.Column="2"
                           Content="{Binding RightContent, ElementName=Self}"
                           SnapsToDevicePixels="True" />
 
         <!-- 拖动时显示当前比例，松手淡出 -->
-        <Border x:Name="Badge" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Top"
+        <Border x:Name="Badge" Grid.RowSpan="3" Grid.ColumnSpan="3"
+                HorizontalAlignment="Center" VerticalAlignment="Top"
                 Margin="0,10,0,0" Background="#F20F172A" CornerRadius="14" Padding="13,5"
                 IsHitTestVisible="False" Opacity="0" Visibility="Collapsed">
             <TextBlock x:Name="BadgeText" Foreground="#EEF2F8" FontSize="11.5" FontWeight="SemiBold" />

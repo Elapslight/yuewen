@@ -108,6 +108,8 @@ public sealed class AppSettings : ObservableObject
     private double _inboxSplit = 0.58;
     private double _reportsSplit = 0.28;
     private double _studioSplit = 0.50;
+    private double _detailSplit = 0.32;
+    private bool _detailSideBySide;
     private string _lastModule = "dashboard";
     private bool _focusMode;
 
@@ -119,6 +121,13 @@ public sealed class AppSettings : ObservableObject
 
     /// <summary>Left pane share of the 工作台 input/result split.</summary>
     public double StudioSplit { get => _studioSplit; set => Set(ref _studioSplit, Math.Clamp(value, 0.25, 0.75)); }
+
+    /// <summary>Share of the AI 分析结果 pane vs. the 正文 pane inside 信息详情 (0.15 - 0.85).
+    /// In the side-by-side layout it is the width share; in the stacked layout the height share.</summary>
+    public double DetailSplit { get => _detailSplit; set => Set(ref _detailSplit, Math.Clamp(value, 0.15, 0.85)); }
+
+    /// <summary>信息详情: AI 结果与正文并排左右显示（true）还是上下显示（false，默认）。</summary>
+    public bool DetailSideBySide { get => _detailSideBySide; set => Set(ref _detailSideBySide, value); }
 
     /// <summary>Last visited module key — the app reopens where the user left off.</summary>
     public string LastModule { get => _lastModule; set => Set(ref _lastModule, value ?? "dashboard"); }

@@ -261,6 +261,15 @@
                                 Background="{DynamicResource B.BorderStrong}" Opacity="0.75" />
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <!-- 上下分栏（ResizeDirection=Rows）：横线 + 横向手柄 -->
+                        <Trigger Property="ResizeDirection" Value="Rows">
+                            <Setter TargetName="line" Property="Width" Value="Auto" />
+                            <Setter TargetName="line" Property="Height" Value="1" />
+                            <Setter TargetName="line" Property="HorizontalAlignment" Value="Stretch" />
+                            <Setter TargetName="line" Property="VerticalAlignment" Value="Center" />
+                            <Setter TargetName="grip" Property="Width" Value="40" />
+                            <Setter TargetName="grip" Property="Height" Value="5" />
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="grip" Property="Background" Value="{DynamicResource B.Accent}" />
                             <Setter TargetName="grip" Property="Opacity" Value="1" />

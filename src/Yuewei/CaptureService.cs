@@ -102,6 +102,17 @@ public static class CaptureService
             await Task.Delay(900);
             Capture(window, Path.Combine(outDir, "annotate.png"));
 
+            // ---- v1.5.0: AI 结果 / 正文 左右并排（阅读模式下空间更充足） ----
+            vm.Inbox.IsDetailOnly = true;
+            vm.State.Settings.DetailSideBySide = true;
+            vm.State.Settings.DetailSplit = 0.38;
+            await Task.Delay(700);
+            Capture(window, Path.Combine(outDir, "inbox-side-by-side.png"));
+            vm.State.Settings.DetailSideBySide = false;
+            vm.State.Settings.DetailSplit = 0.32;
+            vm.Inbox.IsDetailOnly = false;
+            await Task.Delay(300);
+
             // dark variant of the dashboard
             Services.ThemeService.ApplyDark(true);
             vm.Navigate("dashboard");

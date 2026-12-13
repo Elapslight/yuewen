@@ -10,7 +10,7 @@ public sealed class AboutViewModel : ObservableObject
 
     public AppState App => _root.State;
     public string Author => "Elapslight";
-    public string Version => "1.4.0";
+    public string Version => "1.5.0";
     public string BuildDate => "2026-12";
     public string DataDir => _root.State.Store.Root;
     public string Motto => "见微知著，览要知时。";
@@ -28,6 +28,7 @@ public sealed class AboutViewModel : ObservableObject
         · 每日 20:00 自动生成「当天发布」信息的简报；抓取可按发布日期或时间段限定
         · 手动粘贴文本即时提炼；每日简报 Markdown 预览与导出
         · 模块化布局：专注模式占满窗口、可拖动分栏调整比例、详情/结果可进入阅读模式
+        · 信息详情的 AI 结果与正文可上下或左右排列，占比拖动可调并记住
         · 正文与每日简报都支持类 Word 标注：高亮、字色、加粗、字号、提取摘录，标注只保存在本机
         · AI 分析结果（摘要 + 关键要点）也能高亮 / 加粗 / 改字号
         · 每日简报可收藏，历史列表支持「只看收藏」

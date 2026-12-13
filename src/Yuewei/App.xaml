@@ -18,6 +18,7 @@
             <ui:HexToBrushConverter x:Key="HexToBrush" />
             <ui:MarkdownToDocumentConverter x:Key="MdToDoc" />
             <ui:NullToVisibilityConverter x:Key="NullToVis" />
+            <ui:SideBySideToOrientationConverter x:Key="SideBySideToOrientation" />
             <ui:IntEqualsConverter x:Key="IndexEquals" />
             <ui:InverseBoolConverter x:Key="InverseBool" />
         </ResourceDictionary>

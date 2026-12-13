@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -10,14 +11,17 @@ namespace Yuewei.Controls;
 /// <summary>
 /// 阅微 · 模块分栏
 ///
-/// 一个自带分隔条的双栏容器，供「信息流」「每日简报」「工作台」复用：
-/// · <see cref="Ratio"/> 表示左栏占比，默认双向绑定，拖动结束即写回设置；
-/// · 双击 / Home 还原 <see cref="DefaultRatio"/>，←/→ 微调 2%；
-/// · <see cref="RightVisible"/> 控制右栏是否出现（例如信息流未选中条目时）；
+/// 一个自带分隔条的双栏容器，供「信息流」「每日简报」「工作台」以及
+/// 「信息详情（AI 结果 / 正文）」复用：
+/// · <see cref="Orientation"/> 默认 Horizontal（左右两栏）；Vertical 时为上下两栏，
+///   此时「左栏」是上半部分，「右栏」是下半部分；
+/// · <see cref="Ratio"/> 表示第一栏占比，默认双向绑定，拖动结束即写回设置；
+/// · 双击 / Home 还原 <see cref="DefaultRatio"/>，←/→（上下模式为 ↑/↓）微调 2%；
+/// · <see cref="LeftVisible"/> / <see cref="RightVisible"/> 控制某一栏是否出现；
 /// · <see cref="LeftMaximized"/> / <see cref="RightMaximized"/> 让某一侧占满整个分栏。
 ///
-/// 列宽始终以星号比例维护，所以窗口缩放时左右比例保持不变——这正是
-/// 「按窗口比例查看内容」的要求；只有拖动过程中是像素宽度，松手后再换算回比例。
+/// 尺寸始终以星号比例维护，所以窗口缩放时比例保持不变；只有拖动过程中
+/// 是像素宽度，松手后再换算回比例。
 /// </summary>
 public partial class SplitPane : System.Windows.Controls.UserControl
 {
@@ -59,6 +63,19 @@ public partial class SplitPane : System.Windows.Controls.UserControl
         set => SetValue(RightContentProperty, value);
     }
 
+    // ---------------- orientation ----------------
+
+    /// <summary>Horizontal = the two panes sit side by side (default); Vertical = stacked.</summary>
+    public System.Windows.Controls.Orientation Orientation
+    {
+        get => (System.Windows.Controls.Orientation)GetValue(OrientationProperty);
+        set => SetValue(OrientationProperty, value);
+    }
+
+    public static readonly DependencyProperty OrientationProperty = DependencyProperty.Register(
+        nameof(Orientation), typeof(System.Windows.Controls.Orientation), typeof(SplitPane),
+        new PropertyMetadata(System.Windows.Controls.Orientation.Horizontal, OnLayoutChanged));
+
     // ---------------- ratio ----------------
 
     public static readonly DependencyProperty RatioProperty = DependencyProperty.Register(
@@ -78,7 +95,7 @@ public partial class SplitPane : System.Windows.Controls.UserControl
         if (d is SplitPane pane && !pane._applying && !pane._dragging) pane.ScheduleApply();
     }
 
-    /// <summary>Left pane share (0.15 - 0.85). Two-way by default.</summary>
+    /// <summary>First pane share (0.15 - 0.85). Two-way by default.</summary>
     public double Ratio
     {
         get => (double)GetValue(RatioProperty);
@@ -97,6 +114,16 @@ public partial class SplitPane : System.Windows.Controls.UserControl
     }
 
     // ---------------- visibility / focus ----------------
+
+    public static readonly DependencyProperty LeftVisibleProperty = DependencyProperty.Register(
+        nameof(LeftVisible), typeof(bool), typeof(SplitPane),
+        new PropertyMetadata(true, OnLayoutChanged));
+
+    public bool LeftVisible
+    {
+        get => (bool)GetValue(LeftVisibleProperty);
+        set => SetValue(LeftVisibleProperty, value);
+    }
 
     public static readonly DependencyProperty RightVisibleProperty = DependencyProperty.Register(
         nameof(RightVisible), typeof(bool), typeof(SplitPane),
@@ -140,7 +167,7 @@ public partial class SplitPane : System.Windows.Controls.UserControl
         pane.ScheduleApply();
     }
 
-    // ---------------- min widths ----------------
+    // ---------------- min sizes ----------------
 
     public static readonly DependencyProperty LeftMinWidthProperty = DependencyProperty.Register(
         nameof(LeftMinWidth), typeof(double), typeof(SplitPane),
@@ -162,16 +189,43 @@ public partial class SplitPane : System.Windows.Controls.UserControl
         set => SetValue(RightMinWidthProperty, value);
     }
 
+    public static readonly DependencyProperty LeftMinHeightProperty = DependencyProperty.Register(
+        nameof(LeftMinHeight), typeof(double), typeof(SplitPane),
+        new PropertyMetadata(120.0, OnLayoutChanged));
+
+    /// <summary>Minimum height of the first pane — only used when Orientation is Vertical.</summary>
+    public double LeftMinHeight
+    {
+        get => (double)GetValue(LeftMinHeightProperty);
+        set => SetValue(LeftMinHeightProperty, value);
+    }
+
+    public static readonly DependencyProperty RightMinHeightProperty = DependencyProperty.Register(
+        nameof(RightMinHeight), typeof(double), typeof(SplitPane),
+        new PropertyMetadata(140.0, OnLayoutChanged));
+
+    /// <summary>Minimum height of the second pane — only used when Orientation is Vertical.</summary>
+    public double RightMinHeight
+    {
+        get => (double)GetValue(RightMinHeightProperty);
+        set => SetValue(RightMinHeightProperty, value);
+    }
+
     private static void OnLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => (d as SplitPane)?.ScheduleApply();
 
     // ---------------- layout ----------------
 
-    /// <summary>Left pane share of the visible split (0 when the left pane is hidden).</summary>
+    /// <summary>First pane share of the visible split (0 when that pane is hidden).</summary>
     public double LeftFraction
     {
         get
         {
+            if (Orientation == System.Windows.Controls.Orientation.Vertical)
+            {
+                var height = LeftRow.ActualHeight + RightRow.ActualHeight;
+                return height > 1 ? LeftRow.ActualHeight / height : 0;
+            }
             var total = LeftCol.ActualWidth + RightCol.ActualWidth;
             return total > 1 ? LeftCol.ActualWidth / total : 0;
         }
@@ -190,48 +244,122 @@ public partial class SplitPane : System.Windows.Controls.UserControl
 
     private void ApplyLayout()
     {
-        if (LeftCol == null || RightCol == null || Grip == null) return;
+        if (LeftHost == null || RightHost == null || Grip == null) return;
         _applying = true;
         try
         {
-            var showLeft = !RightMaximized;
+            var horizontal = Orientation == System.Windows.Controls.Orientation.Horizontal;
+            var showLeft = LeftVisible && !RightMaximized;
             var showRight = RightVisible && !LeftMaximized;
 
-            LeftCol.MinWidth = showLeft ? Math.Max(0, LeftMinWidth) : 0;
-            RightCol.MinWidth = showRight ? Math.Max(0, RightMinWidth) : 0;
+            PlaceHosts(horizontal);
+            if (horizontal) ApplyHorizontalSizes(showLeft, showRight);
+            else ApplyVerticalSizes(showLeft, showRight);
 
-            if (showLeft && showRight)
-            {
-                Grip.Visibility = Visibility.Visible;
-                Grip.IsEnabled = true;
-                var r = Math.Clamp(Ratio, MinRatio, MaxRatio);
-                LeftCol.Width = new GridLength(r, GridUnitType.Star);
-                RightCol.Width = new GridLength(1 - r, GridUnitType.Star);
-            }
-            else
-            {
-                Grip.Visibility = Visibility.Collapsed;
-                Grip.IsEnabled = false;
-                if (showLeft)
-                {
-                    LeftCol.Width = new GridLength(1, GridUnitType.Star);
-                    RightCol.Width = new GridLength(0);
-                }
-                else if (showRight)
-                {
-                    LeftCol.Width = new GridLength(0);
-                    RightCol.Width = new GridLength(1, GridUnitType.Star);
-                }
-                else
-                {
-                    LeftCol.Width = new GridLength(0);
-                    RightCol.Width = new GridLength(0);
-                }
-            }
+            // The tooltip / help text must match the current axis.
+            Grip.ToolTip = horizontal
+                ? "拖动调整左右比例 · 双击还原 · ←/→ 微调"
+                : "拖动调整上下比例 · 双击还原 · ↑/↓ 微调";
+            AutomationProperties.SetHelpText(Grip, horizontal
+                ? "拖动调整左右比例，双击还原，左右方向键微调"
+                : "拖动调整上下比例，双击还原，上下方向键微调");
         }
         finally
         {
             _applying = false;
+        }
+    }
+
+    /// <summary>Grid declares both axes; the three hosts hop between rows and columns.</summary>
+    private void PlaceHosts(bool horizontal)
+    {
+        if (horizontal)
+        {
+            Place(LeftHost, 0, 0, 3, 1);
+            Place(Grip, 0, 1, 3, 1);
+            Place(RightHost, 0, 2, 3, 1);
+            Grip.Width = 11;
+            Grip.Height = double.NaN;
+            Grip.ResizeDirection = GridResizeDirection.Columns;
+            Grip.Cursor = Cursors.SizeWE;
+        }
+        else
+        {
+            Place(LeftHost, 0, 0, 1, 3);
+            Place(Grip, 1, 0, 1, 3);
+            Place(RightHost, 2, 0, 1, 3);
+            Grip.Width = double.NaN;
+            Grip.Height = 11;
+            Grip.ResizeDirection = GridResizeDirection.Rows;
+            Grip.Cursor = Cursors.SizeNS;
+        }
+    }
+
+    private static void Place(UIElement element, int row, int column, int rowSpan, int columnSpan)
+    {
+        Grid.SetRow(element, row);
+        Grid.SetRowSpan(element, rowSpan);
+        Grid.SetColumn(element, column);
+        Grid.SetColumnSpan(element, columnSpan);
+    }
+
+    private void ApplyHorizontalSizes(bool showLeft, bool showRight)
+    {
+        // Hosts span all rows, so the row heights only need to stay valid.
+        LeftRow.MinHeight = RightRow.MinHeight = 0;
+        LeftRow.Height = new GridLength(1, GridUnitType.Star);
+        RightRow.Height = new GridLength(1, GridUnitType.Star);
+        GapRow.Height = GridLength.Auto;
+
+        LeftCol.MinWidth = showLeft ? Math.Max(0, LeftMinWidth) : 0;
+        RightCol.MinWidth = showRight ? Math.Max(0, RightMinWidth) : 0;
+
+        if (showLeft && showRight)
+        {
+            Grip.Visibility = Visibility.Visible;
+            Grip.IsEnabled = true;
+            var r = Math.Clamp(Ratio, MinRatio, MaxRatio);
+            GapCol.Width = GridLength.Auto;
+            LeftCol.Width = new GridLength(r, GridUnitType.Star);
+            RightCol.Width = new GridLength(1 - r, GridUnitType.Star);
+        }
+        else
+        {
+            Grip.Visibility = Visibility.Collapsed;
+            Grip.IsEnabled = false;
+            GapCol.Width = new GridLength(0);
+            LeftCol.Width = new GridLength(showLeft ? 1 : 0, GridUnitType.Star);
+            RightCol.Width = new GridLength(showRight ? 1 : 0, GridUnitType.Star);
+        }
+    }
+
+    private void ApplyVerticalSizes(bool showLeft, bool showRight)
+    {
+        // Hosts span all columns, so the column widths only need to stay valid.
+        LeftCol.MinWidth = RightCol.MinWidth = 0;
+        LeftCol.Width = new GridLength(1, GridUnitType.Star);
+        RightCol.Width = new GridLength(0);
+        GapCol.Width = new GridLength(0);
+
+        LeftRow.MinHeight = showLeft ? Math.Max(0, LeftMinHeight) : 0;
+        RightRow.MinHeight = showRight ? Math.Max(0, RightMinHeight) : 0;
+
+        if (showLeft && showRight)
+        {
+            Grip.Visibility = Visibility.Visible;
+            Grip.IsEnabled = true;
+            var r = Math.Clamp(Ratio, MinRatio, MaxRatio);
+            GapRow.Height = GridLength.Auto;
+            LeftRow.Height = new GridLength(r, GridUnitType.Star);
+            RightRow.Height = new GridLength(1 - r, GridUnitType.Star);
+        }
+        else
+        {
+            Grip.Visibility = Visibility.Collapsed;
+            Grip.IsEnabled = false;
+            GapRow.Height = new GridLength(0);
+            LeftRow.Height = new GridLength(showLeft ? 1 : 0, GridUnitType.Star);
+            RightRow.Height = new GridLength(showRight ? 1 : 0, GridUnitType.Star);
         }
     }
 
@@ -248,10 +376,10 @@ public partial class SplitPane : System.Windows.Controls.UserControl
     private void OnDragCompleted(object sender, DragCompletedEventArgs e)
     {
         _dragging = false;
-        var total = LeftCol.ActualWidth + RightCol.ActualWidth;
-        if (total > 1)
+        var fraction = LeftFraction;
+        if (fraction > 0.001)
         {
-            var ratio = Math.Round(Math.Clamp(LeftCol.ActualWidth / total, MinRatio, MaxRatio), 3);
+            var ratio = Math.Round(Math.Clamp(fraction, MinRatio, MaxRatio), 3);
             SetCurrentValue(RatioProperty, ratio);
         }
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
@@ -273,8 +401,8 @@ public partial class SplitPane : System.Windows.Controls.UserControl
     {
         double? target = e.Key switch
         {
-            Key.Left => Math.Clamp(Ratio - 0.02, MinRatio, MaxRatio),
-            Key.Right => Math.Clamp(Ratio + 0.02, MinRatio, MaxRatio),
+            Key.Left or Key.Up => Math.Clamp(Ratio - 0.02, MinRatio, MaxRatio),
+            Key.Right or Key.Down => Math.Clamp(Ratio + 0.02, MinRatio, MaxRatio),
             Key.Home => DefaultRatio,
             _ => null
         };
@@ -296,10 +424,12 @@ public partial class SplitPane : System.Windows.Controls.UserControl
     private void UpdateBadge()
     {
         if (!_dragging) return;
-        var total = LeftCol.ActualWidth + RightCol.ActualWidth;
-        if (total < 1) return;
-        var percent = (int)Math.Round(LeftCol.ActualWidth / total * 100);
-        BadgeText.Text = $"左 {percent}%   ·   右 {100 - percent}%";
+        var fraction = LeftFraction;
+        if (fraction <= 0) return;
+        var percent = (int)Math.Round(fraction * 100);
+        BadgeText.Text = Orientation == System.Windows.Controls.Orientation.Vertical
+            ? $"上 {percent}%   ·   下 {100 - percent}%"
+            : $"左 {percent}%   ·   右 {100 - percent}%";
     }
 
     private void HideBadge()

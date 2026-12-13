@@ -405,6 +405,33 @@ public static class SelfTest
         var defaults = new AppSettings();
         Check("自动分析默认开启", defaults.AutoAnalyzeNew);
         Check("关闭窗口默认收回到托盘", defaults.CloseToTray);
+
+        // ---- v1.5.0: AI 结果 / 正文 可调占比 + 上下或左右 ----
+        Check("详情分栏默认 32% 上下排列",
+            Math.Abs(defaults.DetailSplit - 0.32) < 1e-9 && !defaults.DetailSideBySide,
+            $"{defaults.DetailSplit:F2} sideBySide={defaults.DetailSideBySide}");
+
+        defaults.DetailSplit = 0.99;
+        Check("详情分栏比例被夹紧到 0.85", Math.Abs(defaults.DetailSplit - 0.85) < 1e-9,
+            defaults.DetailSplit.ToString("F2"));
+        defaults.DetailSplit = 0.01;
+        Check("详情分栏比例被夹紧到 0.15", Math.Abs(defaults.DetailSplit - 0.15) < 1e-9,
+            defaults.DetailSplit.ToString("F2"));
+        defaults.DetailSplit = 0.45;
+        defaults.DetailSideBySide = true;
+        var detailJson = System.Text.Json.JsonSerializer.Serialize(defaults);
+        var detailBack = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(detailJson,
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        Check("设置序列化保留详情排版偏好",
+            detailBack != null && Math.Abs(detailBack.DetailSplit - 0.45) < 1e-9 && detailBack.DetailSideBySide);
+
+        var orientationConverter = new SideBySideToOrientationConverter();
+        var horizontal = orientationConverter.Convert(true, typeof(object), null!, System.Globalization.CultureInfo.CurrentCulture);
+        var vertical = orientationConverter.Convert(false, typeof(object), null!, System.Globalization.CultureInfo.CurrentCulture);
+        Check("并排开关映射为分栏方向",
+            horizontal is System.Windows.Controls.Orientation.Horizontal &&
+            vertical is System.Windows.Controls.Orientation.Vertical,
+            $"{horizontal}/{vertical}");
     }
 
     private static void TestRichText()
